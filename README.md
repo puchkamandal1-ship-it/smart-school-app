@@ -20,6 +20,15 @@ GitHub Actions workflow (`.github/workflows/build.yml`) teeno APK ek saath banat
 har APK ka alag naam (`com.smartschool.principal` aadi) aur alag app label lagata hai,
 taaki teeno ek hi phone me saath install ho sakein.
 
+## Premium Theme (lock hai)
+
+- Dark navy → violet gradient header, saffron PREMIUM badge, animated cards/numbers
+- Har app ka apna premium icon (`assets/icons/<role>/`) — P / T / S letter ke saath
+- Khulne wali screen (splash) dark navy premium (`android_res/`)
+- Upar wali status bar dark navy lock hai (`lib/main.dart` me SystemChrome)
+
+Aage ke har change me yehi premium theme rakhi jayegi.
+
 ## Abhi ye demo version hai
 
 - Data abhi app ke andar (demo data) hai — dusre phone se live sync nahi hota.

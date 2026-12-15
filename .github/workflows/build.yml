@@ -37,6 +37,15 @@ jobs:
           cp /tmp/scaffold/.metadata .
           find android -name "AndroidManifest.xml" -o -name "build.gradle*" | sort
 
+      - name: Premium splash screen lagao (dark navy khulne wali screen)
+        run: |
+          cp android_res/values/colors.xml android/app/src/main/res/values/
+          mkdir -p android/app/src/main/res/values-v31
+          cp android_res/values-v31/styles.xml android/app/src/main/res/values-v31/
+          cp android_res/drawable/launch_background.xml android/app/src/main/res/drawable/
+          cp android_res/drawable-v21/launch_background.xml android/app/src/main/res/drawable-v21/
+          echo "Premium splash lag gaya"
+
       - name: Internet permission lagao
         run: |
           MANIFEST=android/app/src/main/AndroidManifest.xml
@@ -71,6 +80,10 @@ jobs:
             sed -i "s/android:label=\"[^\"]*\"/android:label=\"$LABEL\"/" android/app/src/main/AndroidManifest.xml
             sed -i -E "s/applicationId = \"[^\"]+\"/applicationId = \"com.smartschool.$role\"/" "$GRADLE"
             grep -n "applicationId" "$GRADLE" | head -1
+            for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+              cp "assets/icons/$role/mipmap-$d/ic_launcher.png" "android/app/src/main/res/mipmap-$d/ic_launcher.png"
+            done
+            echo "Premium icon lag gaya: $role"
             flutter build apk --release --dart-define=ROLE=$role
             cp build/app/outputs/flutter-apk/app-release.apk "out/$FILE"
             rm -rf build
