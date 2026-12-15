@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -208,6 +211,140 @@ List<NoticeItem> seedNotices() => [
     from: 'Principal',
   ),
 ];
+
+/* ==================== SCHOOL STRUCTURE ====================
+   Principal school registration karke ye structure banata hai.
+   Live version me yehi structure Teacher/Student app me sync hoga. */
+class SchoolStructure {
+  final String schoolName;
+  final String principalName;
+  final String mobile;
+  final int fromClass;
+  final int toClass;
+  final List<String> sections;
+  final List<String> mediums; // Hindi / English
+
+  const SchoolStructure({
+    required this.schoolName,
+    required this.principalName,
+    required this.mobile,
+    required this.fromClass,
+    required this.toClass,
+    required this.sections,
+    required this.mediums,
+  });
+
+  List<String> get classrooms {
+    final list = <String>[];
+    for (var c = fromClass; c <= toClass; c++) {
+      for (final s in sections) {
+        for (final m in mediums) {
+          list.add('Class $c-$s ($m Medium)');
+        }
+      }
+    }
+    return list;
+  }
+
+  int get classroomCount =>
+      (toClass - fromClass + 1) * sections.length * mediums.length;
+
+  Map<String, dynamic> toJson() => {
+    'schoolName': schoolName,
+    'principalName': principalName,
+    'mobile': mobile,
+    'fromClass': fromClass,
+    'toClass': toClass,
+    'sections': sections,
+    'mediums': mediums,
+  };
+
+  factory SchoolStructure.fromJson(Map<String, dynamic> j) {
+    List<String> strList(dynamic v, List<String> fallback) {
+      if (v is List && v.isNotEmpty) {
+        return v.map((e) => e.toString()).toList();
+      }
+      return fallback;
+    }
+
+    return SchoolStructure(
+      schoolName: (j['schoolName'] ?? 'Smart School').toString(),
+      principalName: (j['principalName'] ?? '').toString(),
+      mobile: (j['mobile'] ?? '').toString(),
+      fromClass: (j['fromClass'] is int) ? j['fromClass'] as int : 6,
+      toClass: (j['toClass'] is int) ? j['toClass'] as int : 10,
+      sections: strList(j['sections'], ['A', 'B']),
+      mediums: strList(j['mediums'], ['Hindi', 'English']),
+    );
+  }
+}
+
+const SchoolStructure kDefaultStructure = SchoolStructure(
+  schoolName: 'Smart School',
+  principalName: 'Ramesh Gupta',
+  mobile: '9876543210',
+  fromClass: 6,
+  toClass: 10,
+  sections: ['A', 'B'],
+  mediums: ['Hindi', 'English'],
+);
+
+const List<String> kStudentNamePool = [
+  'Aarav Patel',
+  'Diya Sharma',
+  'Kabir Verma',
+  'Ananya Gupta',
+  'Vihaan Yadav',
+  'Sara Khan',
+  'Advait Iyer',
+  'Meera Nair',
+  'Rohan Mehta',
+  'Isha Singh',
+  'Arjun Malhotra',
+  'Kavya Reddy',
+  'Dev Chauhan',
+  'Anika Bose',
+  'Aditya Rao',
+  'Priya Nair',
+  'Yash Thakur',
+  'Tanvi Joshi',
+  'Nikhil Bansal',
+  'Riya Kapoor',
+  'Aman Sheikh',
+  'Neha Kulkarni',
+  'Rahul Verma',
+  'Sneha Pillai',
+];
+
+int _seedOf(String s) {
+  var h = 0;
+  for (final u in s.codeUnits) {
+    h = (h * 31 + u) % 100000;
+  }
+  return h;
+}
+
+/// Kisi bhi classroom ke demo bacche banao (live me asal admission data aayega).
+List<StudentDemo> rosterFor(String classroom) {
+  final seed = _seedOf(classroom);
+  final list = <StudentDemo>[];
+  for (var i = 0; i < 6; i++) {
+    final name = kStudentNamePool[(seed + i * 3) % kStudentNamePool.length];
+    list.add(
+      StudentDemo(
+        name: name,
+        cls: classroom,
+        roll: i + 1,
+        age: 11 + ((seed + i) % 5),
+        father: 'Guardian',
+        attPct: 78 + ((seed + i * 7) % 21),
+        feesPaid: (i % 3) != 0,
+        today: (i % 5) == 4 ? 'Absent' : 'Present',
+      ),
+    );
+  }
+  return list;
+}
 
 const List<Color> kPalette = [
   Color(0xFF4F46E5),
@@ -742,10 +879,384 @@ class _PrincipalPageState extends State<PrincipalPage> {
   final _nTitle = TextEditingController();
   final _nMsg = TextEditingController();
 
+  // ---- School Registration (Principal app se hota hai) ----
+  SchoolStructure _structure = kDefaultStructure;
+  bool _registered = false;
+  bool _editingReg = true;
+  final _schoolNameCtrl = TextEditingController(
+    text: kDefaultStructure.schoolName,
+  );
+  final _principalNameCtrl = TextEditingController(
+    text: kDefaultStructure.principalName,
+  );
+  final _mobileCtrl = TextEditingController(text: kDefaultStructure.mobile);
+  final _sectionsCtrl = TextEditingController(text: 'A, B');
+  String _fromClass = '6';
+  String _toClass = '10';
+  final Set<String> _regMediums = {'Hindi', 'English'};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRegistration();
+  }
+
+  Future<void> _loadRegistration() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('school_registration_v2');
+    if (raw != null) {
+      try {
+        final m = jsonDecode(raw) as Map<String, dynamic>;
+        final s = SchoolStructure.fromJson(m);
+        if (!mounted) return;
+        setState(() {
+          _structure = s;
+          _registered = true;
+          _editingReg = false;
+          _schoolNameCtrl.text = s.schoolName;
+          _principalNameCtrl.text = s.principalName;
+          _mobileCtrl.text = s.mobile;
+          _sectionsCtrl.text = s.sections.join(', ');
+          _fromClass = s.fromClass.toString();
+          _toClass = s.toClass.toString();
+          _regMediums
+            ..clear()
+            ..addAll(s.mediums);
+        });
+      } catch (_) {
+        // purana demo data ignore karo, default chalega
+      }
+    }
+  }
+
+  Future<void> _saveRegistration() async {
+    final name = _schoolNameCtrl.text.trim();
+    final fromC = int.tryParse(_fromClass) ?? 6;
+    final toC = int.tryParse(_toClass) ?? 10;
+    final sections = _sectionsCtrl.text
+        .split(',')
+        .map((e) => e.trim().toUpperCase())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (name.isEmpty) {
+      showSnack(context, 'School ka naam likho pehle');
+      return;
+    }
+    if (fromC > toC) {
+      showSnack(
+        context,
+        'Galat hai — FROM class, TO class se badi nahi ho sakti',
+      );
+      return;
+    }
+    if (sections.isEmpty) {
+      showSnack(context, 'Kam se kam 1 section likho, jaise A, B');
+      return;
+    }
+    if (_regMediums.isEmpty) {
+      showSnack(context, 'Kam se kam 1 medium chuno (Hindi ya English)');
+      return;
+    }
+    final structure = SchoolStructure(
+      schoolName: name,
+      principalName: _principalNameCtrl.text.trim(),
+      mobile: _mobileCtrl.text.trim(),
+      fromClass: fromC,
+      toClass: toC,
+      sections: sections,
+      mediums: _regMediums.toList(),
+    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'school_registration_v2',
+      jsonEncode(structure.toJson()),
+    );
+    if (!mounted) return;
+    setState(() {
+      _structure = structure;
+      _registered = true;
+      _editingReg = false;
+    });
+    await showSuccessDialog(
+      context,
+      'School register ho gaya!\n${structure.classroomCount} classrooms ban gaye.',
+    );
+  }
+
+  Widget _infoChip(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x140F172A),
+            blurRadius: 8,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          color: Color(0xFF17245C),
+        ),
+      ),
+    );
+  }
+
+  Widget _registrationCard() {
+    if (_registered && !_editingReg) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(18),
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF17245C), Color(0xFF4F46E5), Color(0xFF7C3AED)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(26),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x55141E64),
+              blurRadius: 22,
+              offset: Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Text(
+                  'SCHOOL REGISTERED',
+                  style: TextStyle(
+                    color: Color(0xFFFBBF24),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+                const Spacer(),
+                TextButton(
+                  onPressed: () => setState(() => _editingReg = true),
+                  child: const Text(
+                    'Edit',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Text(
+              _structure.schoolName,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              'Principal: ${_structure.principalName}  •  ${_structure.mobile}',
+              style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children: [
+                _infoChip(
+                  'Class ${_structure.fromClass} se ${_structure.toClass} tak',
+                ),
+                _infoChip('Sections: ${_structure.sections.join(', ')}'),
+                _infoChip('Medium: ${_structure.mediums.join(', ')}'),
+                _infoChip('${_structure.classroomCount} Classrooms'),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+    final classNums = List.generate(12, (i) => '${i + 1}');
+    return sectionCard(
+      title: _registered
+          ? 'School Registration — Badlo'
+          : 'School Registration',
+      sub: 'Pehle apna school register karo. Class range aur sections yahan se bante hain, fir Teacher aur Student app me wahi classrooms dikhenge.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'School ka Naam',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF17245C),
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _schoolNameCtrl,
+            decoration: fieldDeco('e.g. Gyan Deep Vidyalaya'),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Principal ka Naam',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF17245C),
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _principalNameCtrl,
+            decoration: fieldDeco('e.g. Ramesh Gupta'),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Principal Mobile Number',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF17245C),
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _mobileCtrl,
+            keyboardType: TextInputType.phone,
+            decoration: fieldDeco('e.g. 9876543210'),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Class Kahan Se Hai?',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF17245C),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    dropdownField(
+                      _fromClass,
+                      classNums,
+                      (v) => setState(() => _fromClass = v),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Kahan Tak Hai?',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF17245C),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    dropdownField(
+                      _toClass,
+                      classNums,
+                      (v) => setState(() => _toClass = v),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Kitne Section Hai? (comma se likho)',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF17245C),
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _sectionsCtrl,
+            decoration: fieldDeco('e.g. A, B, C'),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Medium (bhasha)',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF17245C),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: ['Hindi', 'English'].map((m) {
+              final sel = _regMediums.contains(m);
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text('$m Medium'),
+                  selected: sel,
+                  onSelected: (on) => setState(() {
+                    if (on) {
+                      _regMediums.add(m);
+                    } else {
+                      _regMediums.remove(m);
+                    }
+                  }),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFF59E0B),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 15),
+              ),
+              onPressed: _saveRegistration,
+              child: const Text(
+                'School Register Karo',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _nTitle.dispose();
     _nMsg.dispose();
+    _schoolNameCtrl.dispose();
+    _principalNameCtrl.dispose();
+    _mobileCtrl.dispose();
+    _sectionsCtrl.dispose();
     super.dispose();
   }
 
@@ -870,6 +1381,7 @@ class _PrincipalPageState extends State<PrincipalPage> {
                 ),
               ),
               const SizedBox(height: 12),
+              FadeSlide(delayMs: 110, child: _registrationCard()),
               FadeSlide(
                 delayMs: 140,
                 child: GridView.count(
@@ -1424,9 +1936,100 @@ class TeacherPage extends StatefulWidget {
 }
 
 class _TeacherPageState extends State<TeacherPage> {
-  final List<StudentDemo> _class8 = seedStudents()
-      .where((s) => s.cls == 'Class 8B')
-      .toList();
+  // ---- Teacher Profile: Medium + Subjects + Multiple Classes ----
+  String _tName = 'Rahul Sharma';
+  String _tMedium = 'Both'; // Hindi | English | Both
+  final Set<String> _tSubjects = {'Maths'};
+  final Set<String> _tClasses = {
+    'Class 8-B (Hindi Medium)',
+    'Class 9-A (English Medium)',
+  };
+  String _selectedClassroom = 'Class 8-B (Hindi Medium)';
+  List<StudentDemo> _roster = rosterFor('Class 8-B (Hindi Medium)');
+  bool _profileSaved = false;
+
+  List<String> get _classOptions =>
+      _tClasses.isEmpty ? kDefaultStructure.classrooms : _tClasses.toList();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTeacherProfile();
+  }
+
+  Future<void> _loadTeacherProfile() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('teacher_profile_v2');
+    if (raw == null) return;
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      final classes =
+          (m['classes'] as List?)?.map((e) => e.toString()).toList() ??
+          <String>[];
+      final subjects =
+          (m['subjects'] as List?)?.map((e) => e.toString()).toList() ??
+          <String>[];
+      if (!mounted) return;
+      setState(() {
+        _tName = (m['name'] ?? _tName).toString();
+        _tMedium = (m['medium'] ?? 'Both').toString();
+        _tSubjects
+          ..clear()
+          ..addAll(subjects.isEmpty ? ['Maths'] : subjects);
+        _tClasses
+          ..clear()
+          ..addAll(classes);
+        _profileSaved = true;
+        if (classes.isNotEmpty) {
+          _selectedClassroom = classes.first;
+          _roster = rosterFor(classes.first);
+        }
+      });
+    } catch (_) {
+      // purana format ignore, default chalega
+    }
+  }
+
+  void _selectClassroom(String classroom) {
+    setState(() {
+      _selectedClassroom = classroom;
+      _roster = rosterFor(classroom);
+    });
+  }
+
+  Future<void> _saveTeacherProfile() async {
+    if (_tClasses.isEmpty) {
+      showSnack(context, 'Kam se kam 1 class chuno jise tum padhaoge');
+      return;
+    }
+    if (_tSubjects.isEmpty) {
+      showSnack(context, 'Kam se kam 1 subject chuno');
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'teacher_profile_v2',
+      jsonEncode({
+        'name': _tName,
+        'medium': _tMedium,
+        'subjects': _tSubjects.toList(),
+        'classes': _tClasses.toList(),
+      }),
+    );
+    if (!mounted) return;
+    setState(() {
+      _profileSaved = true;
+      if (!_tClasses.contains(_selectedClassroom)) {
+        _selectedClassroom = _tClasses.first;
+        _roster = rosterFor(_selectedClassroom);
+      }
+    });
+    await showSuccessDialog(
+      context,
+      'Teacher profile save ho gaya!\nMedium: $_tMedium\nTum ${_tClasses.length} classes padhaoge.',
+    );
+  }
+
   final List<HomeworkItem> _homework = [
     HomeworkItem(
       sub: 'Maths',
@@ -1454,6 +2057,173 @@ class _TeacherPageState extends State<TeacherPage> {
     super.dispose();
   }
 
+  Widget _teacherProfileCard() {
+    const subjects = [
+      'Maths',
+      'Science',
+      'English',
+      'Hindi',
+      'Social Science',
+      'Sanskrit',
+      'Computer',
+    ];
+    final mediums = [
+      ('Hindi', 'Hindi Medium'),
+      ('English', 'English Medium'),
+      ('Both', 'Dono (Hindi + English)'),
+    ];
+    return sectionCard(
+      title: 'Meri Profile — Medium aur Classes',
+      sub: 'Batao tum kis medium me padhaoge aur kaunsi classes tumhari hain. Ek se zyada classes chun sakte ho.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: const Color(0xFF4F46E5),
+                child: Text(
+                  initialsOf(_tName),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _tName,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF17245C),
+                  ),
+                ),
+              ),
+              if (_profileSaved)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDCFCE7),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Text(
+                    'Saved',
+                    style: TextStyle(
+                      color: Color(0xFF166534),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Main kis Medium me padhaunga?',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF17245C),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: mediums.map((m) {
+              return ChoiceChip(
+                label: Text(m.$2),
+                selected: _tMedium == m.$1,
+                onSelected: (_) => setState(() => _tMedium = m.$1),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Subject (ek se zyada chun sakte ho)',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF17245C),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: subjects.map((s) {
+              final sel = _tSubjects.contains(s);
+              return FilterChip(
+                label: Text(s),
+                selected: sel,
+                onSelected: (on) => setState(() {
+                  if (on) {
+                    _tSubjects.add(s);
+                  } else {
+                    _tSubjects.remove(s);
+                  }
+                }),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Kaunsi classes padhaunga? — abhi ${_tClasses.length} chuni hain (multiple chun sakte ho)',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF17245C),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: kDefaultStructure.classrooms.map((c) {
+              final sel = _tClasses.contains(c);
+              return FilterChip(
+                label: Text(c, style: const TextStyle(fontSize: 12)),
+                selected: sel,
+                onSelected: (on) => setState(() {
+                  if (on) {
+                    _tClasses.add(c);
+                  } else {
+                    _tClasses.remove(c);
+                  }
+                  if (_tClasses.isNotEmpty &&
+                      !_tClasses.contains(_selectedClassroom)) {
+                    _selectedClassroom = _tClasses.first;
+                    _roster = rosterFor(_selectedClassroom);
+                  }
+                }),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 15),
+              ),
+              onPressed: _saveTeacherProfile,
+              child: const Text(
+                'Profile Save Karo',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _markAttendance() {
     setState(() => _myAtt = 'Pending Approval');
     showSnack(
@@ -1473,7 +2243,10 @@ class _TeacherPageState extends State<TeacherPage> {
       return;
     }
     setState(() {
-      _homework.insert(0, HomeworkItem(sub: _hwSub, text: t, cls: 'Class 8B'));
+      _homework.insert(
+        0,
+        HomeworkItem(sub: _hwSub, text: t, cls: _selectedClassroom),
+      );
       _hwText.clear();
     });
     showSnack(
@@ -1629,6 +2402,7 @@ class _TeacherPageState extends State<TeacherPage> {
                 ),
               ),
               const SizedBox(height: 12),
+              FadeSlide(delayMs: 110, child: _teacherProfileCard()),
               FadeSlide(
                 delayMs: 140,
                 child: sectionCard(
@@ -1685,12 +2459,27 @@ class _TeacherPageState extends State<TeacherPage> {
               FadeSlide(
                 delayMs: 200,
                 child: sectionCard(
-                  title: 'Class 8B — Student Attendance',
-                  sub: 'Har bacche ke saamne Present / Absent dabao, fir Submit karo.',
+                  title: 'Attendance — $_selectedClassroom',
+                  sub: 'Pehle class chuno (tumhari chuni hui classes), fir har bacche ke saamne Present / Absent dabao.',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ..._class8.asMap().entries.map((e) {
+                      const Text(
+                        'Class chuno',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF17245C),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      dropdownField(
+                        _selectedClassroom,
+                        _classOptions,
+                        _selectClassroom,
+                      ),
+                      const SizedBox(height: 10),
+                      ..._roster.asMap().entries.map((e) {
                         final s = e.value;
                         return Container(
                           padding: const EdgeInsets.symmetric(vertical: 9),
@@ -1766,10 +2555,25 @@ class _TeacherPageState extends State<TeacherPage> {
               FadeSlide(
                 delayMs: 260,
                 child: sectionCard(
-                  title: 'Homework bhejo Class 8B ko',
+                  title: 'Homework bhejo — $_selectedClassroom',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      const Text(
+                        'Class',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF17245C),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      dropdownField(
+                        _selectedClassroom,
+                        _classOptions,
+                        _selectClassroom,
+                      ),
+                      const SizedBox(height: 12),
                       const Text(
                         'Subject',
                         style: TextStyle(
@@ -1952,6 +2756,42 @@ class _StudentPageState extends State<StudentPage> {
       'Namaste Aarav! Mai tumhara AI Study Teacher hu. Padhai ka koi bhi sawal pucho — Maths, Science, English, sab chalega.',
     ),
   ];
+  // ---- Meri Class / Section / Medium ----
+  String _myClass = '8';
+  String _mySection = 'B';
+  String _myMedium = 'Hindi';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStudentClass();
+  }
+
+  Future<void> _loadStudentClass() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('student_class_v2');
+    if (raw == null) return;
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() {
+        _myClass = (m['cls'] ?? '8').toString();
+        _mySection = (m['section'] ?? 'B').toString();
+        _myMedium = (m['medium'] ?? 'Hindi').toString();
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveStudentClass() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'student_class_v2',
+      jsonEncode({'cls': _myClass, 'section': _mySection, 'medium': _myMedium}),
+    );
+  }
+
+  String get _myClassroom => 'Class $_myClass-$_mySection ($_myMedium Medium)';
+
   final _chatCtrl = TextEditingController();
   final _chatScroll = ScrollController();
 
@@ -2063,6 +2903,103 @@ class _StudentPageState extends State<StudentPage> {
               ),
               const SizedBox(height: 12),
               FadeSlide(
+                delayMs: 60,
+                child: sectionCard(
+                  title: 'Meri Class chuno',
+                  sub: 'Apni class, section aur medium chuno — Digital ID card usi ka banega.',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Class',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF17245C),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                dropdownField(
+                                  _myClass,
+                                  const ['6', '7', '8', '9', '10'],
+                                  (v) {
+                                    setState(() => _myClass = v);
+                                    _saveStudentClass();
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Section',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF17245C),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                dropdownField(_mySection, const ['A', 'B'], (
+                                  v,
+                                ) {
+                                  setState(() => _mySection = v);
+                                  _saveStudentClass();
+                                }),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Medium',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF17245C),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                dropdownField(
+                                  _myMedium,
+                                  const ['Hindi', 'English'],
+                                  (v) {
+                                    setState(() => _myMedium = v);
+                                    _saveStudentClass();
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Tumhari class: $_myClassroom',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF4F46E5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              FadeSlide(
                 delayMs: 80,
                 child: Container(
                   padding: const EdgeInsets.all(20),
@@ -2136,7 +3073,7 @@ class _StudentPageState extends State<StudentPage> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${s.cls} • Roll No. ${s.roll}',
+                                  '$_myClassroom • Roll No. ${s.roll}',
                                   style: const TextStyle(
                                     color: Colors.white70,
                                     fontSize: 13,
