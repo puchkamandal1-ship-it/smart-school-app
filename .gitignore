@@ -1,4 +1,6 @@
 build/
+out-apks/
+out-v101/
 .dart_tool/
 .packages
 .pub-cache/
