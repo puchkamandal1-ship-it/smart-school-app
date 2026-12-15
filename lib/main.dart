@@ -351,8 +351,8 @@ List<StudentDemo> rosterFor(String classroom) {
 /* ==================== LIVE BACKEND (Supabase) ====================
    Publishable key public-safe hoti hai. Backend band ho to app
    purane demo mode me fallback ho jata hai, crash nahi hota. */
-const String kSupabaseUrl = 'https://stjesouoidoonxtlldym.supabase.co';
-const String kSupabaseKey = 'sb_publishable_WAY7vxV8OTRN57R4oo87ig_28-c3H2Q';
+const String kSupabaseUrl = 'https://sxeajlndhyvyxcbizrxn.supabase.co';
+const String kSupabaseKey = 'sb_publishable_VjFiQkeRBYqJAW3FHVypTg_yWp4dX68';
 
 List<String> strListOf(dynamic v, List<String> fallback) {
   if (v is List && v.isNotEmpty) return v.map((e) => e.toString()).toList();

@@ -90,3 +90,11 @@ drop policy if exists "ss_notices_all" on public.ss_notices;
 create policy "ss_notices_all" on public.ss_notices for all using (true) with check (true);
 drop policy if exists "ss_homework_all" on public.ss_homework;
 create policy "ss_homework_all" on public.ss_homework for all using (true) with check (true);
+
+-- Permission (ye zaroori hai warna app ko "permission denied" aayega)
+grant select, insert, update, delete on public.ss_schools to anon, authenticated;
+grant select, insert, update, delete on public.ss_teachers to anon, authenticated;
+grant select, insert, update, delete on public.ss_students to anon, authenticated;
+grant select, insert, update, delete on public.ss_attendance to anon, authenticated;
+grant select, insert, update, delete on public.ss_notices to anon, authenticated;
+grant select, insert, update, delete on public.ss_homework to anon, authenticated;
