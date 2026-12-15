@@ -1,0 +1,2459 @@
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const SmartSchoolApp());
+}
+
+const String kRole = String.fromEnvironment('ROLE', defaultValue: 'principal');
+
+class SmartSchoolApp extends StatelessWidget {
+  const SmartSchoolApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Smart School',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF4F46E5),
+          primary: const Color(0xFF4F46E5),
+        ),
+        useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFFEEF1FF),
+      ),
+      home: const RoleHome(),
+    );
+  }
+}
+
+class RoleHome extends StatelessWidget {
+  const RoleHome({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    switch (kRole) {
+      case 'teacher':
+        return const TeacherPage();
+      case 'student':
+        return const StudentPage();
+      default:
+        return const PrincipalPage();
+    }
+  }
+}
+
+/* ==================== DATA ==================== */
+
+class StudentDemo {
+  final String name;
+  final String cls;
+  final int roll;
+  final int age;
+  final String father;
+  final int attPct;
+  bool feesPaid;
+  String today;
+  StudentDemo({
+    required this.name,
+    required this.cls,
+    required this.roll,
+    required this.age,
+    required this.father,
+    required this.attPct,
+    required this.feesPaid,
+    required this.today,
+  });
+}
+
+class NoticeItem {
+  final String type; // general | holiday | fees
+  final String title;
+  final String msg;
+  final String lang;
+  final String from;
+  NoticeItem({
+    required this.type,
+    required this.title,
+    required this.msg,
+    required this.lang,
+    required this.from,
+  });
+}
+
+class ApprovalItem {
+  final int id;
+  final String kind; // teacher-att | teacher-reg | student-reg
+  final String title;
+  final String desc;
+  final String? newName;
+  final String? newCls;
+  String status; // Pending | Approved | Rejected
+  ApprovalItem({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.desc,
+    this.newName,
+    this.newCls,
+    this.status = 'Pending',
+  });
+}
+
+class HomeworkItem {
+  final String sub;
+  final String text;
+  final String cls;
+  HomeworkItem({required this.sub, required this.text, required this.cls});
+}
+
+List<StudentDemo> seedStudents() => [
+  StudentDemo(
+    name: 'Aarav Patel',
+    cls: 'Class 8B',
+    roll: 4,
+    age: 13,
+    father: 'Mitesh Patel',
+    attPct: 92,
+    feesPaid: true,
+    today: 'Present',
+  ),
+  StudentDemo(
+    name: 'Diya Sharma',
+    cls: 'Class 8B',
+    roll: 7,
+    age: 13,
+    father: 'Rohit Sharma',
+    attPct: 88,
+    feesPaid: false,
+    today: 'Present',
+  ),
+  StudentDemo(
+    name: 'Kabir Verma',
+    cls: 'Class 8B',
+    roll: 9,
+    age: 14,
+    father: 'Rajesh Verma',
+    attPct: 81,
+    feesPaid: true,
+    today: 'Absent',
+  ),
+  StudentDemo(
+    name: 'Ananya Gupta',
+    cls: 'Class 8B',
+    roll: 12,
+    age: 13,
+    father: 'Vikram Gupta',
+    attPct: 95,
+    feesPaid: false,
+    today: 'Present',
+  ),
+  StudentDemo(
+    name: 'Vihaan Yadav',
+    cls: 'Class 9A',
+    roll: 2,
+    age: 14,
+    father: 'Sandeep Yadav',
+    attPct: 90,
+    feesPaid: true,
+    today: 'Present',
+  ),
+  StudentDemo(
+    name: 'Sara Khan',
+    cls: 'Class 9A',
+    roll: 5,
+    age: 14,
+    father: 'Imran Khan',
+    attPct: 97,
+    feesPaid: true,
+    today: 'Present',
+  ),
+  StudentDemo(
+    name: 'Advait Iyer',
+    cls: 'Class 9A',
+    roll: 8,
+    age: 15,
+    father: 'Arun Iyer',
+    attPct: 76,
+    feesPaid: false,
+    today: 'Absent',
+  ),
+];
+
+List<NoticeItem> seedNotices() => [
+  NoticeItem(
+    type: 'holiday',
+    title: 'Kal school band hai',
+    msg: 'Kal Saturday ko school me chhutti (Holiday) hai. Monday ko regular class hogi.',
+    lang: 'Hinglish',
+    from: 'Principal',
+  ),
+  NoticeItem(
+    type: 'fees',
+    title: 'Fees last date — 20 December',
+    msg: 'Jin baccho ki fees baki hai, wo 20 December tak office me jama kar dein.',
+    lang: 'Hindi',
+    from: 'Principal',
+  ),
+];
+
+const List<Color> kPalette = [
+  Color(0xFF4F46E5),
+  Color(0xFF16A34A),
+  Color(0xFFF59E0B),
+  Color(0xFFDB2777),
+  Color(0xFF0891B2),
+  Color(0xFF7C3AED),
+  Color(0xFFDC2626),
+  Color(0xFF0D9488),
+];
+
+String initialsOf(String name) {
+  final parts = name.trim().split(RegExp(r'\s+'));
+  if (parts.isEmpty) return '?';
+  if (parts.length == 1) return parts[0].substring(0, 1).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+/* ==================== SMALL WIDGETS ==================== */
+
+class FadeSlide extends StatelessWidget {
+  final Widget child;
+  final int delayMs;
+  const FadeSlide({super.key, required this.child, this.delayMs = 0});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 480 + delayMs),
+      curve: Curves.easeOut,
+      builder: (context, t, child) {
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, (1 - t) * 22),
+            child: child,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+class CountUp extends StatelessWidget {
+  final int value;
+  final String suffix;
+  final TextStyle? style;
+  const CountUp({super.key, required this.value, this.suffix = '', this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<int>(
+      tween: IntTween(begin: 0, end: value),
+      duration: const Duration(milliseconds: 850),
+      curve: Curves.easeOut,
+      builder: (context, v, _) => Text('$v$suffix', style: style),
+    );
+  }
+}
+
+class LiveDot extends StatefulWidget {
+  const LiveDot({super.key});
+
+  @override
+  State<LiveDot> createState() => _LiveDotState();
+}
+
+class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 850),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: Tween<double>(begin: 0.75, end: 1.2).animate(_c),
+      child: Container(
+        width: 9,
+        height: 9,
+        decoration: const BoxDecoration(
+          color: Color(0xFF22C55E),
+          shape: BoxShape.circle,
+        ),
+      ),
+    );
+  }
+}
+
+class AppHeader extends StatelessWidget {
+  final String roleLine;
+  const AppHeader({super.key, required this.roleLine});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0B1440), Color(0xFF2B3AA8), Color(0xFF6D28D9)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x55141E64),
+            blurRadius: 24,
+            offset: Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFBBF24), Color(0xFFF97316)],
+              ),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            alignment: Alignment.center,
+            child: const Text(
+              'S',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Flexible(
+                      child: Text(
+                        'Smart School',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFF59E0B), Color(0xFFF97316)],
+                        ),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: const Text(
+                        'PREMIUM',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  roleLine,
+                  style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class StatCard extends StatelessWidget {
+  final int value;
+  final String suffix;
+  final String label;
+  final Color color;
+  const StatCard({
+    super.key,
+    required this.value,
+    this.suffix = '',
+    required this.label,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x140F172A),
+            blurRadius: 16,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            height: 5,
+            width: 42,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(99),
+            ),
+          ),
+          const SizedBox(height: 10),
+          CountUp(
+            value: value,
+            suffix: suffix,
+            style: TextStyle(
+              fontSize: 27,
+              fontWeight: FontWeight.w900,
+              color: color,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF64748B),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Widget noticeTile(NoticeItem n) {
+  Color border = const Color(0xFF4F46E5);
+  Color bg = const Color(0xFFF8FAFF);
+  String tag = 'ANNOUNCEMENT';
+  Color tagBg = const Color(0xFFE0E7FF);
+  Color tagFg = const Color(0xFF3730A3);
+  if (n.type == 'holiday') {
+    border = const Color(0xFF16A34A);
+    bg = const Color(0xFFF0FDF4);
+    tag = 'HOLIDAY';
+    tagBg = const Color(0xFFDCFCE7);
+    tagFg = const Color(0xFF166534);
+  } else if (n.type == 'fees') {
+    border = const Color(0xFFF59E0B);
+    bg = const Color(0xFFFFFBEB);
+    tag = 'FEES';
+    tagBg = const Color(0xFFFEF3C7);
+    tagFg = const Color(0xFF92400E);
+  }
+  return Container(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(13),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(18),
+      border: Border(left: BorderSide(color: border, width: 5)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: tagBg,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                tag,
+                style: TextStyle(
+                  color: tagFg,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                n.lang,
+                style: const TextStyle(
+                  color: Color(0xFF4F46E5),
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 7),
+        Text(
+          n.title,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          n.msg,
+          style: const TextStyle(
+            fontSize: 13.5,
+            color: Color(0xFF334155),
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Bhejnewala: ${n.from}',
+          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+        ),
+      ],
+    ),
+  );
+}
+
+void showSnack(BuildContext context, String msg) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(msg),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+  );
+}
+
+Future<void> showSuccessDialog(BuildContext context, String msg) {
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.4, end: 1),
+            duration: const Duration(milliseconds: 450),
+            curve: Curves.elasticOut,
+            builder: (c, t, _) => Transform.scale(
+              scale: t,
+              child: const Icon(
+                Icons.check_circle,
+                color: Color(0xFF16A34A),
+                size: 78,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            msg,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Theek hai'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+InputDecoration fieldDeco(String hint) => InputDecoration(
+  hintText: hint,
+  filled: true,
+  fillColor: const Color(0xFFF8FAFC),
+  border: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(16),
+    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+  ),
+  enabledBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(16),
+    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+  ),
+  focusedBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(16),
+    borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 2),
+  ),
+);
+
+Widget dropdownField(
+  String value,
+  List<String> items,
+  ValueChanged<String> onChanged,
+) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF8FAFC),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFFE2E8F0)),
+    ),
+    child: DropdownButton<String>(
+      value: value,
+      isExpanded: true,
+      underline: const SizedBox.shrink(),
+      items: items
+          .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+          .toList(),
+      onChanged: (v) {
+        if (v != null) onChanged(v);
+      },
+    ),
+  );
+}
+
+Widget sectionCard({
+  required String title,
+  String? sub,
+  required Widget child,
+}) {
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(16),
+    margin: const EdgeInsets.only(bottom: 12),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(24),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x140F172A),
+          blurRadius: 18,
+          offset: Offset(0, 6),
+        ),
+      ],
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 16.5,
+            fontWeight: FontWeight.w900,
+            color: Color(0xFF17245C),
+          ),
+        ),
+        if (sub != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            sub,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: Color(0xFF64748B),
+              height: 1.45,
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        child,
+      ],
+    ),
+  );
+}
+
+/* ==================== PRINCIPAL ==================== */
+
+class PrincipalPage extends StatefulWidget {
+  const PrincipalPage({super.key});
+
+  @override
+  State<PrincipalPage> createState() => _PrincipalPageState();
+}
+
+class _PrincipalPageState extends State<PrincipalPage> {
+  final List<StudentDemo> _students = seedStudents();
+  final List<NoticeItem> _notices = seedNotices();
+  final List<ApprovalItem> _approvals = [
+    ApprovalItem(
+      id: 1,
+      kind: 'teacher-att',
+      title: 'Rahul Sharma ki attendance',
+      desc: 'Teacher aaj school aaye — Maths, Class 8B teacher',
+    ),
+    ApprovalItem(
+      id: 2,
+      kind: 'teacher-reg',
+      title: 'Aman Gupta — naya Teacher',
+      desc:
+          'English, Class 7 ke liye register kiya — approve karke portal kholo',
+    ),
+    ApprovalItem(
+      id: 3,
+      kind: 'student-reg',
+      title: 'Meera Nair — naya Student',
+      desc: 'Class 8B • Umar 13 • Papa: Suresh Nair',
+      newName: 'Meera Nair',
+      newCls: 'Class 8B',
+    ),
+  ];
+  String _feeFilter = 'All';
+  String _nType = 'general';
+  String _nLang = 'Hinglish';
+  final _nTitle = TextEditingController();
+  final _nMsg = TextEditingController();
+
+  @override
+  void dispose() {
+    _nTitle.dispose();
+    _nMsg.dispose();
+    super.dispose();
+  }
+
+  int get _pending => _approvals.where((a) => a.status == 'Pending').length;
+  int get _teachersPresent {
+    var c = 1; // Priya Singh already approved
+    for (final a in _approvals) {
+      if (a.kind == 'teacher-att' && a.status == 'Approved') c++;
+    }
+    return c;
+  }
+
+  String _typeLabel(String t) {
+    if (t == 'holiday') return 'Holiday / Chhutti';
+    if (t == 'fees') return 'Fees Notice';
+    return 'General Announcement';
+  }
+
+  void _decide(ApprovalItem a, bool ok) {
+    setState(() {
+      a.status = ok ? 'Approved' : 'Rejected';
+      if (ok && a.kind == 'student-reg' && a.newName != null) {
+        _students.add(
+          StudentDemo(
+            name: a.newName!,
+            cls: a.newCls ?? 'Class 8B',
+            roll: 20 + _students.length,
+            age: 13,
+            father: 'Suresh Nair',
+            attPct: 100,
+            feesPaid: false,
+            today: 'Present',
+          ),
+        );
+      }
+    });
+    if (ok) {
+      showSuccessDialog(context, '${a.title}\nApprove ho gaya!');
+    } else {
+      showSnack(context, 'Reject kar diya gaya');
+    }
+  }
+
+  void _sendNotice() {
+    final t = _nTitle.text.trim();
+    final m = _nMsg.text.trim();
+    if (t.isEmpty || m.isEmpty) {
+      showSnack(context, 'Pehle Title aur Message dono likho');
+      return;
+    }
+    setState(() {
+      _notices.insert(
+        0,
+        NoticeItem(
+          type: _nType,
+          title: t,
+          msg: m,
+          lang: _nLang,
+          from: 'Principal',
+        ),
+      );
+      _nTitle.clear();
+      _nMsg.clear();
+    });
+    showSnack(
+      context,
+      'Notice bhej diya! Teacher aur Student app me dikhega (live version me)',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final studentsPresent = _students.where((s) => s.today == 'Present').length;
+    final unpaid = _students.where((s) => !s.feesPaid).length;
+    final filtered = _students.where((s) {
+      if (_feeFilter == 'Unpaid') return !s.feesPaid;
+      if (_feeFilter == 'Paid') return s.feesPaid;
+      return true;
+    }).toList();
+
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const FadeSlide(
+                child: AppHeader(roleLine: 'Principal • Director App'),
+              ),
+              const SizedBox(height: 12),
+              FadeSlide(
+                delayMs: 80,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF121840),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.campaign, color: Color(0xFFFBBF24), size: 18),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Text(
+                            'Kal school band hai (Holiday)  •  Fees ki last date 20 December  •  Class 8B Maths test Friday ko hai',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              FadeSlide(
+                delayMs: 140,
+                child: GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 1.5,
+                  children: [
+                    StatCard(
+                      value: _teachersPresent,
+                      suffix: '/2',
+                      label: 'Teachers present today',
+                      color: const Color(0xFF16A34A),
+                    ),
+                    StatCard(
+                      value: studentsPresent,
+                      suffix: '/${_students.length}',
+                      label: 'Students present today',
+                      color: const Color(0xFF4F46E5),
+                    ),
+                    StatCard(
+                      value: unpaid,
+                      label: 'Students with fees unpaid',
+                      color: const Color(0xFFD97706),
+                    ),
+                    StatCard(
+                      value: _pending,
+                      label: 'Approvals pending',
+                      color: const Color(0xFF17245C),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              FadeSlide(
+                delayMs: 200,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${_students.length} Students • 2 Teachers',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFF17245C),
+                              ),
+                            ),
+                            const Text(
+                              'Class 8B + Class 9A (demo data)',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFDCFCE7),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            LiveDot(),
+                            SizedBox(width: 6),
+                            Text(
+                              'LIVE',
+                              style: TextStyle(
+                                color: Color(0xFF166534),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              FadeSlide(
+                delayMs: 260,
+                child: sectionCard(
+                  title: 'Approvals — Approve karo',
+                  sub: 'Teacher attendance aur naye admission yahan approve hote hain.',
+                  child: _pending == 0
+                      ? const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 14),
+                          child: Center(
+                            child: Text(
+                              'Koi pending approval nahi hai',
+                              style: TextStyle(
+                                color: Color(0xFF64748B),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        )
+                      : Column(
+                          children: _approvals
+                              .where((a) => a.status == 'Pending')
+                              .map((a) {
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF8FAFF),
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(
+                                      color: const Color(0xFFE2E8F0),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      CircleAvatar(
+                                        backgroundColor:
+                                            kPalette[a.id % kPalette.length],
+                                        child: Text(
+                                          initialsOf(a.title),
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              a.title,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 14.5,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              a.desc,
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                color: Color(0xFF64748B),
+                                                height: 1.4,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 10),
+                                            Row(
+                                              children: [
+                                                FilledButton(
+                                                  style: FilledButton.styleFrom(
+                                                    backgroundColor:
+                                                        const Color(0xFF16A34A),
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 16,
+                                                          vertical: 8,
+                                                        ),
+                                                  ),
+                                                  onPressed: () =>
+                                                      _decide(a, true),
+                                                  child: const Text('Approve'),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                OutlinedButton(
+                                                  onPressed: () =>
+                                                      _decide(a, false),
+                                                  child: const Text('Reject'),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              })
+                              .toList(),
+                        ),
+                ),
+              ),
+              FadeSlide(
+                delayMs: 320,
+                child: sectionCard(
+                  title: 'Notice bhejo sabko',
+                  sub: 'Holiday ya Fees ka notice Teacher aur Student dono app me dikhega.',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Notice ka type',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF17245C),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      dropdownField(
+                        _typeLabel(_nType),
+                        [
+                          'General Announcement',
+                          'Holiday / Chhutti',
+                          'Fees Notice',
+                        ],
+                        (label) {
+                          setState(() {
+                            if (label.startsWith('Holiday')) {
+                              _nType = 'holiday';
+                            } else if (label.startsWith('Fees')) {
+                              _nType = 'fees';
+                            } else {
+                              _nType = 'general';
+                            }
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Notice Title',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF17245C),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _nTitle,
+                        decoration: fieldDeco('e.g. Kal school band hai'),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Message',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF17245C),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _nMsg,
+                        maxLines: 3,
+                        decoration: fieldDeco('Poora message likho...'),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Bhasha (Language)',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF17245C),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      dropdownField(_nLang, const [
+                        'English',
+                        'Hindi',
+                        'Hinglish',
+                      ], (v) => setState(() => _nLang = v)),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 15),
+                          ),
+                          onPressed: _sendNotice,
+                          child: const Text(
+                            'Notice Bhejo',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      ..._notices.map(noticeTile),
+                    ],
+                  ),
+                ),
+              ),
+              FadeSlide(
+                delayMs: 380,
+                child: sectionCard(
+                  title: 'Fees — Kaun Baki Hai?',
+                  sub: 'Filter dabao, unpaid students ki alag list ban jayegi.',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: ['All', 'Unpaid', 'Paid'].map((f) {
+                          final selected = _feeFilter == f;
+                          Color bg = Colors.white;
+                          Color fg = const Color(0xFF64748B);
+                          if (selected) {
+                            bg = f == 'Unpaid'
+                                ? const Color(0xFFDC2626)
+                                : const Color(0xFF17245C);
+                            fg = Colors.white;
+                          }
+                          return Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 3,
+                              ),
+                              child: GestureDetector(
+                                onTap: () => setState(() => _feeFilter = f),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 220),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 11,
+                                  ),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: bg,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: selected
+                                          ? bg
+                                          : const Color(0xFFE2E8F0),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    f == 'Unpaid' ? 'Fees Baki' : f,
+                                    style: TextStyle(
+                                      color: fg,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 12),
+                      if (filtered.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 14),
+                          child: Center(
+                            child: Text(
+                              'Is filter me koi baccha nahi hai',
+                              style: TextStyle(
+                                color: Color(0xFF64748B),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        ...filtered.asMap().entries.map((e) {
+                          final s = e.value;
+                          return Container(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            decoration: const BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(color: Color(0xFFF1F5F9)),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  backgroundColor:
+                                      kPalette[e.key % kPalette.length],
+                                  child: Text(
+                                    initialsOf(s.name),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 11),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        s.name,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 14.5,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${s.cls} • Roll ${s.roll}',
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          color: Color(0xFF64748B),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: s.feesPaid
+                                        ? const Color(0xFFDCFCE7)
+                                        : const Color(0xFFFEE2E2),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    s.feesPaid ? 'Fees Paid' : 'Fees Baki',
+                                    style: TextStyle(
+                                      color: s.feesPaid
+                                          ? const Color(0xFF166534)
+                                          : const Color(0xFF991B1B),
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                    ],
+                  ),
+                ),
+              ),
+              FadeSlide(
+                delayMs: 440,
+                child: sectionCard(
+                  title: 'Smart Calendar — December 2026',
+                  sub: 'Laal rang = chhutti (Sunday + 25 Dec). Neela = aaj.',
+                  child: _decemberCalendar(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _decemberCalendar() {
+    const heads = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+    return Column(
+      children: [
+        Row(
+          children: heads
+              .map(
+                (h) => Expanded(
+                  child: Center(
+                    child: Text(
+                      h,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+              .toList(),
+        ),
+        const SizedBox(height: 8),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 7,
+            mainAxisSpacing: 5,
+            crossAxisSpacing: 5,
+            childAspectRatio: 1,
+          ),
+          itemCount: 35,
+          itemBuilder: (context, index) {
+            final day = index - 1; // 2 empty cells (Dec 1 = Tuesday)
+            if (day < 1 || day > 31) return const SizedBox.shrink();
+            final dow = (day + 1) % 7; // 0 = Sunday
+            final isOff = dow == 0 || day == 25;
+            final isToday = day == 15;
+            return TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: Duration(milliseconds: 350 + index * 18),
+              curve: Curves.easeOutBack,
+              builder: (c, t, child) => Transform.scale(scale: t, child: child),
+              child: Container(
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isToday
+                      ? const Color(0xFF4F46E5)
+                      : isOff
+                      ? const Color(0xFFFEE2E2)
+                      : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Text(
+                  '$day',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: isToday
+                        ? Colors.white
+                        : isOff
+                        ? const Color(0xFFDC2626)
+                        : const Color(0xFF0F172A),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/* ==================== TEACHER ==================== */
+
+class TeacherPage extends StatefulWidget {
+  const TeacherPage({super.key});
+
+  @override
+  State<TeacherPage> createState() => _TeacherPageState();
+}
+
+class _TeacherPageState extends State<TeacherPage> {
+  final List<StudentDemo> _class8 = seedStudents()
+      .where((s) => s.cls == 'Class 8B')
+      .toList();
+  final List<HomeworkItem> _homework = [
+    HomeworkItem(
+      sub: 'Maths',
+      text: 'Page 42 — Q1 se Q10 tak karo',
+      cls: 'Class 8B',
+    ),
+    HomeworkItem(
+      sub: 'Science',
+      text: 'Chapter 5 padho aur 5 line me summary likho',
+      cls: 'Class 8B',
+    ),
+  ];
+  final List<NoticeItem> _notices = seedNotices();
+  String _myAtt = 'Not Marked';
+  String _hwSub = 'Maths';
+  final _hwText = TextEditingController();
+  final _nTitle = TextEditingController();
+  final _nMsg = TextEditingController();
+
+  @override
+  void dispose() {
+    _hwText.dispose();
+    _nTitle.dispose();
+    _nMsg.dispose();
+    super.dispose();
+  }
+
+  void _markAttendance() {
+    setState(() => _myAtt = 'Pending Approval');
+    showSnack(
+      context,
+      'Attendance lag gayi! Principal ke paas approval ke liye gayi (live version me sync hoga)',
+    );
+  }
+
+  Future<void> _submitClass() async {
+    await showSuccessDialog(context, 'Class attendance submit ho gayi!');
+  }
+
+  void _addHomework() {
+    final t = _hwText.text.trim();
+    if (t.isEmpty) {
+      showSnack(context, 'Homework likho pehle');
+      return;
+    }
+    setState(() {
+      _homework.insert(0, HomeworkItem(sub: _hwSub, text: t, cls: 'Class 8B'));
+      _hwText.clear();
+    });
+    showSnack(
+      context,
+      'Homework bhej diya! Student app me dikhega (live version me)',
+    );
+  }
+
+  void _addNotice() {
+    final t = _nTitle.text.trim();
+    final m = _nMsg.text.trim();
+    if (t.isEmpty || m.isEmpty) {
+      showSnack(context, 'Pehle Title aur Message dono likho');
+      return;
+    }
+    setState(() {
+      _notices.insert(
+        0,
+        NoticeItem(
+          type: 'general',
+          title: t,
+          msg: m,
+          lang: 'Hinglish',
+          from: 'Rahul Sharma (Teacher)',
+        ),
+      );
+      _nTitle.clear();
+      _nMsg.clear();
+    });
+    showSnack(context, 'Notice bhej diya!');
+  }
+
+  Widget _attBtn(StudentDemo s, String val) {
+    final selected = s.today == val;
+    final isPresent = val == 'Present';
+    return GestureDetector(
+      onTap: () => setState(() => s.today = val),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected
+              ? (isPresent ? const Color(0xFF16A34A) : const Color(0xFFDC2626))
+              : Colors.white,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: Text(
+          val,
+          style: TextStyle(
+            color: selected ? Colors.white : const Color(0xFF64748B),
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Color badgeBg = const Color(0xFFFEF3C7);
+    Color badgeFg = const Color(0xFF92400E);
+    if (_myAtt == 'Pending Approval') {
+      badgeBg = const Color(0xFFFEF3C7);
+      badgeFg = const Color(0xFF92400E);
+    }
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const FadeSlide(
+                child: AppHeader(roleLine: 'Teacher • Staff App'),
+              ),
+              const SizedBox(height: 12),
+              FadeSlide(
+                delayMs: 80,
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+                    ),
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x474F46E5),
+                        blurRadius: 18,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      const CircleAvatar(
+                        radius: 27,
+                        backgroundColor: Color(0xFFF59E0B),
+                        child: Text(
+                          'RS',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 17,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Rahul Sharma',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            Text(
+                              'Maths • Class 8B',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: badgeBg,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          _myAtt,
+                          style: TextStyle(
+                            color: badgeFg,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              FadeSlide(
+                delayMs: 140,
+                child: sectionCard(
+                  title: 'Meri Attendance (1-Tap)',
+                  sub: 'Ek tap dabao, Principal ke paas approval jayega. Principal approve karega tabhi confirm hogi.',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF16A34A),
+                            padding: const EdgeInsets.symmetric(vertical: 15),
+                          ),
+                          onPressed: _myAtt == 'Pending Approval'
+                              ? null
+                              : _markAttendance,
+                          icon: const Icon(Icons.touch_app),
+                          label: Text(
+                            _myAtt == 'Pending Approval'
+                                ? 'Attendance Lag Gayi — Done'
+                                : 'Aaj Mai Aa Gaya — Attendance Laga Do',
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (_myAtt == 'Pending Approval') ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBEB),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                          ),
+                          child: const Text(
+                            'Tumhari attendance Principal ke paas gayi hai. Principal app me jaakar Approve dabao.',
+                            style: TextStyle(
+                              color: Color(0xFF92400E),
+                              fontSize: 13,
+                              height: 1.45,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              FadeSlide(
+                delayMs: 200,
+                child: sectionCard(
+                  title: 'Class 8B — Student Attendance',
+                  sub: 'Har bacche ke saamne Present / Absent dabao, fir Submit karo.',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ..._class8.asMap().entries.map((e) {
+                        final s = e.value;
+                        return Container(
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          decoration: const BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(color: Color(0xFFF1F5F9)),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                backgroundColor:
+                                    kPalette[e.key % kPalette.length],
+                                child: Text(
+                                  initialsOf(s.name),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      s.name,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 14.5,
+                                      ),
+                                    ),
+                                    Text(
+                                      'Roll ${s.roll}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              _attBtn(s, 'Present'),
+                              const SizedBox(width: 6),
+                              _attBtn(s, 'Absent'),
+                            ],
+                          ),
+                        );
+                      }),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 15),
+                          ),
+                          onPressed: _submitClass,
+                          child: const Text(
+                            'Attendance Submit Karo',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              FadeSlide(
+                delayMs: 260,
+                child: sectionCard(
+                  title: 'Homework bhejo Class 8B ko',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Subject',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF17245C),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      dropdownField(_hwSub, const [
+                        'Maths',
+                        'Science',
+                        'English',
+                        'Hindi',
+                      ], (v) => setState(() => _hwSub = v)),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Homework kya hai?',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF17245C),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _hwText,
+                        decoration: fieldDeco('e.g. Page 42, Q1-Q10 karo'),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFF59E0B),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                          ),
+                          onPressed: _addHomework,
+                          child: const Text(
+                            'Homework Bhejo',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      ..._homework.map(
+                        (h) => Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBEB),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEEF2FF),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  h.sub,
+                                  style: const TextStyle(
+                                    color: Color(0xFF4F46E5),
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  h.text,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13.5,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              FadeSlide(
+                delayMs: 320,
+                child: sectionCard(
+                  title: 'Notice bhejo',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextField(
+                        controller: _nTitle,
+                        decoration: fieldDeco(
+                          'Notice Title — e.g. Kal Maths test hai',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _nMsg,
+                        maxLines: 3,
+                        decoration: fieldDeco('Message likho...'),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 15),
+                          ),
+                          onPressed: _addNotice,
+                          child: const Text(
+                            'Notice Bhejo',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      ..._notices.map(noticeTile),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/* ==================== STUDENT ==================== */
+
+class ChatMsg {
+  final bool me;
+  final String text;
+  ChatMsg(this.me, this.text);
+}
+
+class StudentPage extends StatefulWidget {
+  const StudentPage({super.key});
+
+  @override
+  State<StudentPage> createState() => _StudentPageState();
+}
+
+class _StudentPageState extends State<StudentPage> {
+  final StudentDemo _student = seedStudents().first;
+  final List<HomeworkItem> _homework = [
+    HomeworkItem(
+      sub: 'Maths',
+      text: 'Page 42 — Q1 se Q10 tak karo',
+      cls: 'Class 8B',
+    ),
+    HomeworkItem(
+      sub: 'Science',
+      text: 'Chapter 5 padho aur 5 line me summary likho',
+      cls: 'Class 8B',
+    ),
+  ];
+  final List<NoticeItem> _notices = seedNotices();
+  final List<ChatMsg> _chat = [
+    ChatMsg(
+      false,
+      'Namaste Aarav! Mai tumhara AI Study Teacher hu. Padhai ka koi bhi sawal pucho — Maths, Science, English, sab chalega.',
+    ),
+  ];
+  final _chatCtrl = TextEditingController();
+  final _chatScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _chatCtrl.dispose();
+    _chatScroll.dispose();
+    super.dispose();
+  }
+
+  String _aiAnswer(String q) {
+    final s = q.toLowerCase();
+    final m = RegExp(r'(\d+)\s*(x|×|\*)\s*(\d+)').firstMatch(s);
+    if (m != null) {
+      final a = int.parse(m.group(1)!);
+      final b = int.parse(m.group(3)!);
+      return '$a × $b = ${a * b}\nSamajhne ke liye: $a ko $b baar jodo.';
+    }
+    if (s.contains('photosynthesis')) {
+      return 'Photosynthesis matlab paudho ka khana banana process hai. Paudha suraj ki roshni, paani aur hawa ki CO2 se apna khana (glucose) banata hai, aur oxygen bahar nikalta hai. Isiliye ped hume saans lene wali hawa dete hain.';
+    }
+    if (s.contains('gravity') || s.contains('gurutv')) {
+      return 'Gravity wo taakat hai jo har cheez ko neeche ki taraf kheenchti hai. Isi liye seb ped se neeche girta hai aur chandrama dharti ke chaaron taraf ghoomta hai. Iski khoj Sir Isaac Newton ne ki thi.';
+    }
+    if (s.contains('samvidhan') || s.contains('constitution')) {
+      return 'India ka Samvidhan 26 January 1950 ko lagu hua. Isi din hum Republic Day manate hain. Isme desh ke saare bade niyam aur har nagarik ke adhikar likhe hain.';
+    }
+    if (s.contains('paani') || s.contains('water') || s.contains('jal')) {
+      return 'Paani ka chemical formula H2O hota hai — matlab 2 Hydrogen aur 1 Oxygen. Dharti par paani teen roop me milta hai: liquid, solid (barf), gas (bhaap).';
+    }
+    if (s.contains('essay') || s.contains('nibandh')) {
+      return 'Essay likhne ka aasan tareeka: 1) Title, 2) Introduction (2-3 line), 3) Main points (har point 3-4 line), 4) Conclusion. Pehle rough likho, fir saaf karke copy me likho.';
+    }
+    if (s.startsWith('hi') || s.contains('hello') || s.contains('namaste')) {
+      return 'Namaste! Padhai me kya madad karu? Maths ka sawal bhejo (jaise 12 x 9) ya Science ka koi topic pucho.';
+    }
+    return 'Accha sawal hai! Ye demo AI hai, isliye iss topic par mera jawab limited hai. Asli app me real AI Teacher judenga jo har sawal ka poora jawab dega. Abhi ke liye tum Maths multiplication (jaise 15 x 8), Photosynthesis, Gravity ya Samvidhan try karke dekho.';
+  }
+
+  void _scrollChatBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_chatScroll.hasClients) {
+        _chatScroll.animateTo(
+          _chatScroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  void _sendUser(String raw) {
+    final t = raw.trim();
+    if (t.isEmpty) return;
+    setState(() => _chat.add(ChatMsg(true, t)));
+    _chatCtrl.clear();
+    _scrollChatBottom();
+    Future.delayed(const Duration(milliseconds: 650), () {
+      if (!mounted) return;
+      setState(() => _chat.add(ChatMsg(false, _aiAnswer(t))));
+      _scrollChatBottom();
+    });
+  }
+
+  Widget _barcode() {
+    const heights = [
+      30.0,
+      18.0,
+      36.0,
+      22.0,
+      30.0,
+      16.0,
+      34.0,
+      24.0,
+      30.0,
+      18.0,
+      36.0,
+      22.0,
+      28.0,
+      16.0,
+      32.0,
+      24.0,
+    ];
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: heights.asMap().entries.map((e) {
+        return Container(
+          width: e.key % 3 == 0 ? 4 : 2.5,
+          height: e.value,
+          margin: const EdgeInsets.only(right: 2.5),
+          color: Colors.white,
+        );
+      }).toList(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _student;
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const FadeSlide(
+                child: AppHeader(roleLine: 'Student • Student App'),
+              ),
+              const SizedBox(height: 12),
+              FadeSlide(
+                delayMs: 80,
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [
+                        Color(0xFF131E52),
+                        Color(0xFF3B2FB8),
+                        Color(0xFF7C3AED),
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x55312E81),
+                        blurRadius: 24,
+                        offset: Offset(0, 12),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'SMART SCHOOL • DIGITAL ID CARD',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF59E0B),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white54,
+                                width: 3,
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              initialsOf(s.name),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.name,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${s.cls} • Roll No. ${s.roll}',
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                const Text(
+                                  'Session 2026–27',
+                                  style: TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      _barcode(),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            '24/7 Available',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11,
+                            ),
+                          ),
+                          Text(
+                            'ID: SS-2026-004',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              FadeSlide(
+                delayMs: 140,
+                child: sectionCard(
+                  title: 'Meri Attendance',
+                  child: Row(
+                    children: [
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: s.attPct / 100),
+                        duration: const Duration(milliseconds: 1100),
+                        curve: Curves.easeOut,
+                        builder: (c, v, _) => SizedBox(
+                          width: 86,
+                          height: 86,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              CircularProgressIndicator(
+                                value: v,
+                                strokeWidth: 10,
+                                color: const Color(0xFF16A34A),
+                                backgroundColor: const Color(0xFFF1F5F9),
+                              ),
+                              Text(
+                                '${s.attPct}%',
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF15803D),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Aaj: ${s.today}',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w900,
+                                color: s.today == 'Present'
+                                    ? const Color(0xFF16A34A)
+                                    : const Color(0xFFDC2626),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Teacher jab attendance legi, aaj wali entry yahan update hogi (live version me).',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: Color(0xFF64748B),
+                                height: 1.45,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              FadeSlide(
+                delayMs: 200,
+                child: sectionCard(
+                  title: 'Homework',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: _homework
+                        .map(
+                          (h) => Container(
+                            margin: const EdgeInsets.only(bottom: 9),
+                            padding: const EdgeInsets.all(13),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFEEF2FF),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        h.sub,
+                                        style: const TextStyle(
+                                          color: Color(0xFF4F46E5),
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF0FDF4),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        h.cls,
+                                        style: const TextStyle(
+                                          color: Color(0xFF166534),
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  h.text,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14.5,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ),
+              ),
+              FadeSlide(
+                delayMs: 260,
+                child: sectionCard(
+                  title: 'School Notices',
+                  child: Column(children: _notices.map(noticeTile).toList()),
+                ),
+              ),
+              FadeSlide(
+                delayMs: 320,
+                child: sectionCard(
+                  title: 'AI Study Teacher',
+                  sub: 'Padhai ka sawal pucho, AI jawab dega. Ye demo AI hai — asli app me real AI judenga.',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children:
+                            [
+                                  'Photosynthesis kya hota hai?',
+                                  '15 x 8 kitna hota hai?',
+                                  'Gravity kya hai?',
+                                  'India ka samvidhan kab bana?',
+                                ]
+                                .map(
+                                  (q) => ActionChip(
+                                    label: Text(
+                                      q,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    onPressed: () => _sendUser(q),
+                                  ),
+                                )
+                                .toList(),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        height: 290,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        padding: const EdgeInsets.all(10),
+                        child: ListView.builder(
+                          controller: _chatScroll,
+                          itemCount: _chat.length,
+                          itemBuilder: (c, i) {
+                            final msg = _chat[i];
+                            return Align(
+                              alignment: msg.me
+                                  ? Alignment.centerRight
+                                  : Alignment.centerLeft,
+                              child: Container(
+                                margin: const EdgeInsets.only(bottom: 9),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 13,
+                                  vertical: 11,
+                                ),
+                                constraints: BoxConstraints(
+                                  maxWidth:
+                                      MediaQuery.of(context).size.width * 0.78,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: msg.me
+                                      ? const Color(0xFF4F46E5)
+                                      : Colors.white,
+                                  borderRadius: BorderRadius.only(
+                                    topLeft: const Radius.circular(18),
+                                    topRight: const Radius.circular(18),
+                                    bottomLeft: Radius.circular(
+                                      msg.me ? 18 : 6,
+                                    ),
+                                    bottomRight: Radius.circular(
+                                      msg.me ? 6 : 18,
+                                    ),
+                                  ),
+                                  border: msg.me
+                                      ? null
+                                      : Border.all(
+                                          color: const Color(0xFFE2E8F0),
+                                        ),
+                                ),
+                                child: Text(
+                                  msg.me
+                                      ? msg.text
+                                      : 'AI Teacher:\n${msg.text}',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    height: 1.45,
+                                    color: msg.me
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _chatCtrl,
+                              decoration: fieldDeco(
+                                'Sawal likho... jaise 12 x 9 kitna?',
+                              ),
+                              onSubmitted: (v) => _sendUser(v),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: 52,
+                            height: 52,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF16A34A),
+                                padding: EdgeInsets.zero,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                              onPressed: () => _sendUser(_chatCtrl.text),
+                              child: const Icon(Icons.send, size: 20),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,91 @@
+name: Build 3 APK (Principal, Teacher, Student)
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Android platform files banao
+        run: |
+          flutter create --platforms=android --project-name smart_school --org com.smartschool /tmp/scaffold
+          cp -r /tmp/scaffold/android .
+          cp /tmp/scaffold/.metadata .
+          find android -name "AndroidManifest.xml" -o -name "build.gradle*" | sort
+
+      - name: Internet permission lagao
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$MANIFEST"
+          grep -n "uses-permission" "$MANIFEST"
+
+      - name: Dependencies
+        run: flutter pub get
+
+      - name: Analyze (sirf info, build nahi rokta)
+        continue-on-error: true
+        run: flutter analyze
+
+      - name: Fixed signing key lagao
+        run: |
+          mkdir -p ~/.android
+          base64 -d signing/debug.keystore.b64 > ~/.android/debug.keystore
+          ls -lh ~/.android/debug.keystore
+
+      - name: Teen APK build karo (Principal, Teacher, Student)
+        run: |
+          mkdir -p out
+          GRADLE=$(ls android/app/build.gradle.kts android/app/build.gradle 2>/dev/null | head -1)
+          echo "Gradle file: $GRADLE"
+          for role in principal teacher student; do
+            case $role in
+              principal) LABEL="Smart Principal"; FILE="SmartSchool-Principal.apk";;
+              teacher)   LABEL="Smart Teacher";   FILE="SmartSchool-Teacher.apk";;
+              student)   LABEL="Smart Student";   FILE="SmartSchool-Student.apk";;
+            esac
+            echo "=== $role APK ban raha hai: $LABEL ==="
+            sed -i "s/android:label=\"[^\"]*\"/android:label=\"$LABEL\"/" android/app/src/main/AndroidManifest.xml
+            sed -i -E "s/applicationId = \"[^\"]+\"/applicationId = \"com.smartschool.$role\"/" "$GRADLE"
+            grep -n "applicationId" "$GRADLE" | head -1
+            flutter build apk --release --dart-define=ROLE=$role
+            cp build/app/outputs/flutter-apk/app-release.apk "out/$FILE"
+            rm -rf build
+          done
+          ls -lh out
+
+      - name: APK upload (artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-school-apks
+          path: out/*.apk
+          retention-days: 30
+
+      - name: Release ke saath APK (tag par)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.apk

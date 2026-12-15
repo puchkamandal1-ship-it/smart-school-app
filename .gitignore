@@ -1,0 +1,9 @@
+build/
+.dart_tool/
+.packages
+.pub-cache/
+pubspec.lock
+android/
+.metadata
+.idea/
+*.iml
