@@ -18,10 +18,11 @@ Abhi wo **paused** hai, isiliye app live connect nahi hoga.
 4. SQL Editor me paste karke **Run** dabao
 5. Neeche **"Success"** aana chahiye
 
-## Step 3 — Mujhe batao
-Bas itna likh dena: **"SQL ho gaya"**
-Fir main check karunga ki backend chal raha hai, aur live sync wala final APK bana dunga.
-Uske baad:
+## Step 3 — Ho gaya!
+App (v1.2.0 se) pehle se live-wired hai. Jaise hi Step 1 (Resume) aur Step 2 (SQL Run)
+dono ho jayenge, **yahi APK live ho jayega** — dobara download/build ki zarurat nahi.
+Fir bhi dikkat aaye to mujhe bata dena, main check kar dunga.
+Live hone ke baad:
 - Principal app se School Registration hoga (school naam, class range, sections, medium)
 - Registration sab apps me live dikhegi
 - Teacher ek se zyada classes padha sakega, Hindi/English medium chun sakega

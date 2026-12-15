@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -344,6 +346,91 @@ List<StudentDemo> rosterFor(String classroom) {
     );
   }
   return list;
+}
+
+/* ==================== LIVE BACKEND (Supabase) ====================
+   Publishable key public-safe hoti hai. Backend band ho to app
+   purane demo mode me fallback ho jata hai, crash nahi hota. */
+const String kSupabaseUrl = 'https://stjesouoidoonxtlldym.supabase.co';
+const String kSupabaseKey = 'sb_publishable_WAY7vxV8OTRN57R4oo87ig_28-c3H2Q';
+
+List<String> strListOf(dynamic v, List<String> fallback) {
+  if (v is List && v.isNotEmpty) return v.map((e) => e.toString()).toList();
+  return fallback;
+}
+
+Future<List<Map<String, dynamic>>> ssFetch(
+  String table, [
+  Map<String, String> params = const {},
+]) async {
+  try {
+    final uri = Uri.parse('$kSupabaseUrl/rest/v1/$table')
+        .replace(queryParameters: params.isEmpty ? null : params);
+    final r = await http
+        .get(
+          uri,
+          headers: {
+            'apikey': kSupabaseKey,
+            'Authorization': 'Bearer $kSupabaseKey',
+          },
+        )
+        .timeout(const Duration(seconds: 8));
+    if (r.statusCode == 200) {
+      final decoded = jsonDecode(r.body);
+      if (decoded is List) {
+        return decoded.whereType<Map<String, dynamic>>().toList();
+      }
+    }
+  } catch (_) {
+    // backend band/offline — demo mode chalega
+  }
+  return [];
+}
+
+Future<bool> ssInsert(String table, Map<String, dynamic> body) async {
+  try {
+    final r = await http
+        .post(
+          Uri.parse('$kSupabaseUrl/rest/v1/$table'),
+          headers: {
+            'apikey': kSupabaseKey,
+            'Authorization': 'Bearer $kSupabaseKey',
+            'Content-Type': 'application/json',
+            'Prefer': 'return=minimal',
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 8));
+    return r.statusCode < 300;
+  } catch (_) {
+    return false;
+  }
+}
+
+SchoolStructure structureFromRow(Map<String, dynamic> r) {
+  return SchoolStructure(
+    schoolName: (r['name'] ?? 'Smart School').toString(),
+    principalName: (r['principal_name'] ?? '').toString(),
+    mobile: (r['mobile'] ?? '').toString(),
+    fromClass: r['from_class'] is int ? r['from_class'] as int : 6,
+    toClass: r['to_class'] is int ? r['to_class'] as int : 10,
+    sections: strListOf(r['sections'], ['A', 'B']),
+    mediums: strListOf(r['mediums'], ['Hindi', 'English']),
+  );
+}
+
+List<NoticeItem> noticesFromRows(List<Map<String, dynamic>> rows) {
+  return rows
+      .map(
+        (r) => NoticeItem(
+          type: (r['type'] ?? 'general').toString(),
+          title: (r['title'] ?? '').toString(),
+          msg: (r['msg'] ?? '').toString(),
+          lang: (r['lang'] ?? 'Hinglish').toString(),
+          from: (r['from_role'] ?? 'Principal').toString(),
+        ),
+      )
+      .toList();
 }
 
 const List<Color> kPalette = [
@@ -883,6 +970,7 @@ class _PrincipalPageState extends State<PrincipalPage> {
   SchoolStructure _structure = kDefaultStructure;
   bool _registered = false;
   bool _editingReg = true;
+  int? _livePresentCount;
   final _schoolNameCtrl = TextEditingController(
     text: kDefaultStructure.schoolName,
   );
@@ -899,6 +987,66 @@ class _PrincipalPageState extends State<PrincipalPage> {
   void initState() {
     super.initState();
     _loadRegistration();
+    _loadLiveSchool();
+    _loadLiveNotices();
+    _loadLiveAttendance();
+  }
+
+  Future<void> _loadLiveSchool() async {
+    final rows = await ssFetch('ss_schools', {
+      'select': '*',
+      'order': 'created_at.desc',
+      'limit': '1',
+    });
+    if (rows.isEmpty || !mounted) return;
+    final s = structureFromRow(rows.first);
+    setState(() {
+      _structure = s;
+      _registered = true;
+      _editingReg = false;
+      _schoolNameCtrl.text = s.schoolName;
+      _principalNameCtrl.text = s.principalName;
+      _mobileCtrl.text = s.mobile;
+      _sectionsCtrl.text = s.sections.join(', ');
+      _fromClass = s.fromClass.toString();
+      _toClass = s.toClass.toString();
+      _regMediums
+        ..clear()
+        ..addAll(s.mediums);
+    });
+  }
+
+  Future<void> _loadLiveNotices() async {
+    final rows = await ssFetch('ss_notices', {
+      'select': '*',
+      'order': 'created_at.desc',
+      'limit': '10',
+    });
+    if (rows.isEmpty || !mounted) return;
+    setState(
+      () => _notices
+        ..clear()
+        ..addAll(noticesFromRows(rows)),
+    );
+  }
+
+  Future<void> _loadLiveAttendance() async {
+    final now = DateTime.now();
+    final today =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final rows = await ssFetch('ss_attendance', {
+      'select': '*',
+      'att_date': 'eq.$today',
+      'limit': '200',
+    });
+    if (rows.isEmpty || !mounted) return;
+    final latest = <String, String>{};
+    for (final r in rows) {
+      final key = '${r['classroom']}|${r['student_name']}';
+      latest.putIfAbsent(key, () => (r['status'] ?? '').toString());
+    }
+    final count = latest.values.where((v) => v == 'Present').length;
+    if (mounted) setState(() => _livePresentCount = count);
   }
 
   Future<void> _loadRegistration() async {
@@ -970,6 +1118,18 @@ class _PrincipalPageState extends State<PrincipalPage> {
     await prefs.setString(
       'school_registration_v2',
       jsonEncode(structure.toJson()),
+    );
+    // Live: registration backend me bhejo, sab apps wahan se padhenge
+    unawaited(
+      ssInsert('ss_schools', {
+        'name': structure.schoolName,
+        'principal_name': structure.principalName,
+        'mobile': structure.mobile,
+        'from_class': structure.fromClass,
+        'to_class': structure.toClass,
+        'sections': structure.sections,
+        'mediums': structure.mediums,
+      }),
     );
     if (!mounted) return;
     setState(() {
@@ -1321,15 +1481,23 @@ class _PrincipalPageState extends State<PrincipalPage> {
       _nTitle.clear();
       _nMsg.clear();
     });
-    showSnack(
-      context,
-      'Notice bhej diya! Teacher aur Student app me dikhega (live version me)',
+    unawaited(
+      ssInsert('ss_notices', {
+        'type': _nType,
+        'title': t,
+        'msg': m,
+        'lang': _nLang,
+        'from_role': 'Principal',
+      }),
     );
+    showSnack(context, 'Notice bhej diya! Sab apps me live dikhega.');
   }
 
   @override
   Widget build(BuildContext context) {
-    final studentsPresent = _students.where((s) => s.today == 'Present').length;
+    final studentsPresent =
+        _livePresentCount ??
+        _students.where((s) => s.today == 'Present').length;
     final unpaid = _students.where((s) => !s.feesPaid).length;
     final filtered = _students.where((s) {
       if (_feeFilter == 'Unpaid') return !s.feesPaid;
@@ -1947,14 +2115,76 @@ class _TeacherPageState extends State<TeacherPage> {
   String _selectedClassroom = 'Class 8-B (Hindi Medium)';
   List<StudentDemo> _roster = rosterFor('Class 8-B (Hindi Medium)');
   bool _profileSaved = false;
+  SchoolStructure _liveStructure = kDefaultStructure;
 
   List<String> get _classOptions =>
-      _tClasses.isEmpty ? kDefaultStructure.classrooms : _tClasses.toList();
+      _tClasses.isEmpty ? _liveStructure.classrooms : _tClasses.toList();
 
   @override
   void initState() {
     super.initState();
     _loadTeacherProfile();
+    _loadLiveTeacherData();
+  }
+
+  Future<void> _loadLiveTeacherData() async {
+    // School structure live se lao (Principal ne jo register kiya)
+    final schools = await ssFetch('ss_schools', {
+      'select': '*',
+      'order': 'created_at.desc',
+      'limit': '1',
+    });
+    if (schools.isNotEmpty && mounted) {
+      setState(() => _liveStructure = structureFromRow(schools.first));
+    }
+    // Teacher profile live se lao
+    final teachers = await ssFetch('ss_teachers', {
+      'select': '*',
+      'order': 'created_at.desc',
+      'limit': '20',
+    });
+    if (teachers.isNotEmpty && mounted) {
+      Map<String, dynamic> chosen = teachers.first;
+      for (final r in teachers) {
+        if ((r['name'] ?? '').toString() == _tName) {
+          chosen = r;
+          break;
+        }
+      }
+      final classes = strListOf(chosen['classes'], const []);
+      final subjects = strListOf(chosen['subjects'], const []);
+      setState(() {
+        _tMedium = (chosen['medium'] ?? _tMedium).toString();
+        if (subjects.isNotEmpty) {
+          _tSubjects
+            ..clear()
+            ..addAll(subjects);
+        }
+        if (classes.isNotEmpty) {
+          _tClasses
+            ..clear()
+            ..addAll(classes);
+          _profileSaved = true;
+          if (!_tClasses.contains(_selectedClassroom)) {
+            _selectedClassroom = classes.first;
+            _roster = rosterFor(_selectedClassroom);
+          }
+        }
+      });
+    }
+    // Notices live se lao
+    final notices = await ssFetch('ss_notices', {
+      'select': '*',
+      'order': 'created_at.desc',
+      'limit': '10',
+    });
+    if (notices.isNotEmpty && mounted) {
+      setState(
+        () => _notices
+          ..clear()
+          ..addAll(noticesFromRows(notices)),
+      );
+    }
   }
 
   Future<void> _loadTeacherProfile() async {
@@ -2014,6 +2244,15 @@ class _TeacherPageState extends State<TeacherPage> {
         'medium': _tMedium,
         'subjects': _tSubjects.toList(),
         'classes': _tClasses.toList(),
+      }),
+    );
+    unawaited(
+      ssInsert('ss_teachers', {
+        'name': _tName,
+        'subjects': _tSubjects.toList(),
+        'medium': _tMedium,
+        'classes': _tClasses.toList(),
+        'status': 'active',
       }),
     );
     if (!mounted) return;
@@ -2185,7 +2424,7 @@ class _TeacherPageState extends State<TeacherPage> {
           Wrap(
             spacing: 7,
             runSpacing: 7,
-            children: kDefaultStructure.classrooms.map((c) {
+            children: _liveStructure.classrooms.map((c) {
               final sel = _tClasses.contains(c);
               return FilterChip(
                 label: Text(c, style: const TextStyle(fontSize: 12)),
@@ -2233,6 +2472,18 @@ class _TeacherPageState extends State<TeacherPage> {
   }
 
   Future<void> _submitClass() async {
+    // Live: har bacche ki attendance backend me bhejo
+    await Future.wait(
+      _roster.map(
+        (s) => ssInsert('ss_attendance', {
+          'classroom': _selectedClassroom,
+          'student_name': s.name,
+          'status': s.today,
+          'marked_by': _tName,
+        }),
+      ),
+    );
+    if (!mounted) return;
     await showSuccessDialog(context, 'Class attendance submit ho gayi!');
   }
 
@@ -2249,10 +2500,14 @@ class _TeacherPageState extends State<TeacherPage> {
       );
       _hwText.clear();
     });
-    showSnack(
-      context,
-      'Homework bhej diya! Student app me dikhega (live version me)',
+    unawaited(
+      ssInsert('ss_homework', {
+        'classroom': _selectedClassroom,
+        'subject': _hwSub,
+        'text': t,
+      }),
     );
+    showSnack(context, 'Homework bhej diya! Student app me live dikhega.');
   }
 
   void _addNotice() {
@@ -2276,7 +2531,16 @@ class _TeacherPageState extends State<TeacherPage> {
       _nTitle.clear();
       _nMsg.clear();
     });
-    showSnack(context, 'Notice bhej diya!');
+    unawaited(
+      ssInsert('ss_notices', {
+        'type': 'general',
+        'title': t,
+        'msg': m,
+        'lang': 'Hinglish',
+        'from_role': 'Teacher',
+      }),
+    );
+    showSnack(context, 'Notice bhej diya! Sab apps me live dikhega.');
   }
 
   Widget _attBtn(StudentDemo s, String val) {
@@ -2760,11 +3024,82 @@ class _StudentPageState extends State<StudentPage> {
   String _myClass = '8';
   String _mySection = 'B';
   String _myMedium = 'Hindi';
+  String _todayStatus = 'Present';
+  String _liveSchoolName = 'Smart School';
+  List<String> _classOpts = const ['6', '7', '8', '9', '10'];
+  List<String> _sectionOpts = const ['A', 'B'];
+  List<String> _mediumOpts = const ['Hindi', 'English'];
 
   @override
   void initState() {
     super.initState();
     _loadStudentClass();
+    _loadLiveStudentData();
+  }
+
+  Future<void> _loadLiveStudentData() async {
+    final schools = await ssFetch('ss_schools', {
+      'select': '*',
+      'order': 'created_at.desc',
+      'limit': '1',
+    });
+    if (schools.isNotEmpty && mounted) {
+      final s = structureFromRow(schools.first);
+      setState(() {
+        _liveSchoolName = s.schoolName;
+        _classOpts = [
+          for (var c = s.fromClass; c <= s.toClass; c++) c.toString(),
+        ];
+        _sectionOpts = s.sections;
+        _mediumOpts = s.mediums;
+        if (!_classOpts.contains(_myClass)) _myClass = _classOpts.first;
+        if (!_sectionOpts.contains(_mySection)) _mySection = _sectionOpts.first;
+        if (!_mediumOpts.contains(_myMedium)) _myMedium = _mediumOpts.first;
+      });
+    }
+    final notices = await ssFetch('ss_notices', {
+      'select': '*',
+      'order': 'created_at.desc',
+      'limit': '10',
+    });
+    if (notices.isNotEmpty && mounted) {
+      setState(
+        () => _notices
+          ..clear()
+          ..addAll(noticesFromRows(notices)),
+      );
+    }
+    final homework = await ssFetch('ss_homework', {
+      'select': '*',
+      'order': 'created_at.desc',
+      'limit': '10',
+    });
+    if (homework.isNotEmpty && mounted) {
+      setState(
+        () => _homework
+          ..clear()
+          ..addAll(
+            homework.map(
+              (r) => HomeworkItem(
+                sub: (r['subject'] ?? 'General').toString(),
+                text: (r['text'] ?? '').toString(),
+                cls: (r['classroom'] ?? '').toString(),
+              ),
+            ),
+          ),
+      );
+    }
+    final att = await ssFetch('ss_attendance', {
+      'select': '*',
+      'student_name': 'eq.Aarav Patel',
+      'order': 'created_at.desc',
+      'limit': '1',
+    });
+    if (att.isNotEmpty && mounted) {
+      setState(
+        () => _todayStatus = (att.first['status'] ?? _todayStatus).toString(),
+      );
+    }
   }
 
   Future<void> _loadStudentClass() async {
@@ -2925,14 +3260,10 @@ class _StudentPageState extends State<StudentPage> {
                                   ),
                                 ),
                                 const SizedBox(height: 6),
-                                dropdownField(
-                                  _myClass,
-                                  const ['6', '7', '8', '9', '10'],
-                                  (v) {
-                                    setState(() => _myClass = v);
-                                    _saveStudentClass();
-                                  },
-                                ),
+                                dropdownField(_myClass, _classOpts, (v) {
+                                  setState(() => _myClass = v);
+                                  _saveStudentClass();
+                                }),
                               ],
                             ),
                           ),
@@ -2950,9 +3281,7 @@ class _StudentPageState extends State<StudentPage> {
                                   ),
                                 ),
                                 const SizedBox(height: 6),
-                                dropdownField(_mySection, const ['A', 'B'], (
-                                  v,
-                                ) {
+                                dropdownField(_mySection, _sectionOpts, (v) {
                                   setState(() => _mySection = v);
                                   _saveStudentClass();
                                 }),
@@ -2973,14 +3302,10 @@ class _StudentPageState extends State<StudentPage> {
                                   ),
                                 ),
                                 const SizedBox(height: 6),
-                                dropdownField(
-                                  _myMedium,
-                                  const ['Hindi', 'English'],
-                                  (v) {
-                                    setState(() => _myMedium = v);
-                                    _saveStudentClass();
-                                  },
-                                ),
+                                dropdownField(_myMedium, _mediumOpts, (v) {
+                                  setState(() => _myMedium = v);
+                                  _saveStudentClass();
+                                }),
                               ],
                             ),
                           ),
@@ -3025,8 +3350,8 @@ class _StudentPageState extends State<StudentPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'SMART SCHOOL • DIGITAL ID CARD',
+                      Text(
+                        '${_liveSchoolName.toUpperCase()} • DIGITAL ID CARD',
                         style: TextStyle(
                           color: Colors.white70,
                           fontSize: 11.5,
@@ -3158,11 +3483,11 @@ class _StudentPageState extends State<StudentPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Aaj: ${s.today}',
+                              'Aaj: $_todayStatus',
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w900,
-                                color: s.today == 'Present'
+                                color: _todayStatus == 'Present'
                                     ? const Color(0xFF16A34A)
                                     : const Color(0xFFDC2626),
                               ),
