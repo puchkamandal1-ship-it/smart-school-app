@@ -1628,9 +1628,9 @@ class _PrincipalPageState extends State<PrincipalPage> {
                                 color: Color(0xFF17245C),
                               ),
                             ),
-                            const Text(
+                            Text(
                               '${_structure.schoolName} • Class ${_structure.fromClass}-${_structure.toClass}',
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 12,
                                 color: Color(0xFF64748B),
                               ),
