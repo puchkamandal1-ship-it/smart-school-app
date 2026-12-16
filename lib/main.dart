@@ -62,7 +62,7 @@ class RoleHome extends StatelessWidget {
 
 /* ==================== DATA ==================== */
 
-class StudentDemo {
+class StudentRecord {
   final String name;
   final String cls;
   final int roll;
@@ -71,7 +71,7 @@ class StudentDemo {
   final int attPct;
   bool feesPaid;
   String today;
-  StudentDemo({
+  StudentRecord({
     required this.name,
     required this.cls,
     required this.roll,
@@ -105,6 +105,7 @@ class ApprovalItem {
   final String desc;
   final String? newName;
   final String? newCls;
+  final String? backendId; // backend row id (live approval ke liye)
   String status; // Pending | Approved | Rejected
   ApprovalItem({
     required this.id,
@@ -113,6 +114,7 @@ class ApprovalItem {
     required this.desc,
     this.newName,
     this.newCls,
+    this.backendId,
     this.status = 'Pending',
   });
 }
@@ -123,96 +125,6 @@ class HomeworkItem {
   final String cls;
   HomeworkItem({required this.sub, required this.text, required this.cls});
 }
-
-List<StudentDemo> seedStudents() => [
-  StudentDemo(
-    name: 'Aarav Patel',
-    cls: 'Class 8B',
-    roll: 4,
-    age: 13,
-    father: 'Mitesh Patel',
-    attPct: 92,
-    feesPaid: true,
-    today: 'Present',
-  ),
-  StudentDemo(
-    name: 'Diya Sharma',
-    cls: 'Class 8B',
-    roll: 7,
-    age: 13,
-    father: 'Rohit Sharma',
-    attPct: 88,
-    feesPaid: false,
-    today: 'Present',
-  ),
-  StudentDemo(
-    name: 'Kabir Verma',
-    cls: 'Class 8B',
-    roll: 9,
-    age: 14,
-    father: 'Rajesh Verma',
-    attPct: 81,
-    feesPaid: true,
-    today: 'Absent',
-  ),
-  StudentDemo(
-    name: 'Ananya Gupta',
-    cls: 'Class 8B',
-    roll: 12,
-    age: 13,
-    father: 'Vikram Gupta',
-    attPct: 95,
-    feesPaid: false,
-    today: 'Present',
-  ),
-  StudentDemo(
-    name: 'Vihaan Yadav',
-    cls: 'Class 9A',
-    roll: 2,
-    age: 14,
-    father: 'Sandeep Yadav',
-    attPct: 90,
-    feesPaid: true,
-    today: 'Present',
-  ),
-  StudentDemo(
-    name: 'Sara Khan',
-    cls: 'Class 9A',
-    roll: 5,
-    age: 14,
-    father: 'Imran Khan',
-    attPct: 97,
-    feesPaid: true,
-    today: 'Present',
-  ),
-  StudentDemo(
-    name: 'Advait Iyer',
-    cls: 'Class 9A',
-    roll: 8,
-    age: 15,
-    father: 'Arun Iyer',
-    attPct: 76,
-    feesPaid: false,
-    today: 'Absent',
-  ),
-];
-
-List<NoticeItem> seedNotices() => [
-  NoticeItem(
-    type: 'holiday',
-    title: 'Kal school band hai',
-    msg: 'Kal Saturday ko school me chhutti (Holiday) hai. Monday ko regular class hogi.',
-    lang: 'Hinglish',
-    from: 'Principal',
-  ),
-  NoticeItem(
-    type: 'fees',
-    title: 'Fees last date — 20 December',
-    msg: 'Jin baccho ki fees baki hai, wo 20 December tak office me jama kar dein.',
-    lang: 'Hindi',
-    from: 'Principal',
-  ),
-];
 
 /* ==================== SCHOOL STRUCTURE ====================
    Principal school registration karke ye structure banata hai.
@@ -291,66 +203,9 @@ const SchoolStructure kDefaultStructure = SchoolStructure(
   mediums: ['Hindi', 'English'],
 );
 
-const List<String> kStudentNamePool = [
-  'Aarav Patel',
-  'Diya Sharma',
-  'Kabir Verma',
-  'Ananya Gupta',
-  'Vihaan Yadav',
-  'Sara Khan',
-  'Advait Iyer',
-  'Meera Nair',
-  'Rohan Mehta',
-  'Isha Singh',
-  'Arjun Malhotra',
-  'Kavya Reddy',
-  'Dev Chauhan',
-  'Anika Bose',
-  'Aditya Rao',
-  'Priya Nair',
-  'Yash Thakur',
-  'Tanvi Joshi',
-  'Nikhil Bansal',
-  'Riya Kapoor',
-  'Aman Sheikh',
-  'Neha Kulkarni',
-  'Rahul Verma',
-  'Sneha Pillai',
-];
-
-int _seedOf(String s) {
-  var h = 0;
-  for (final u in s.codeUnits) {
-    h = (h * 31 + u) % 100000;
-  }
-  return h;
-}
-
-/// Kisi bhi classroom ke demo bacche banao (live me asal admission data aayega).
-List<StudentDemo> rosterFor(String classroom) {
-  final seed = _seedOf(classroom);
-  final list = <StudentDemo>[];
-  for (var i = 0; i < 6; i++) {
-    final name = kStudentNamePool[(seed + i * 3) % kStudentNamePool.length];
-    list.add(
-      StudentDemo(
-        name: name,
-        cls: classroom,
-        roll: i + 1,
-        age: 11 + ((seed + i) % 5),
-        father: 'Guardian',
-        attPct: 78 + ((seed + i * 7) % 21),
-        feesPaid: (i % 3) != 0,
-        today: (i % 5) == 4 ? 'Absent' : 'Present',
-      ),
-    );
-  }
-  return list;
-}
-
 /* ==================== LIVE BACKEND (Supabase) ====================
    Publishable key public-safe hoti hai. Backend band ho to app
-   purane demo mode me fallback ho jata hai, crash nahi hota. */
+   offline fallback hai, crash nahi hota. */
 const String kSupabaseUrl = 'https://sxeajlndhyvyxcbizrxn.supabase.co';
 const String kSupabaseKey = 'sb_publishable_VjFiQkeRBYqJAW3FHVypTg_yWp4dX68';
 
@@ -382,7 +237,7 @@ Future<List<Map<String, dynamic>>> ssFetch(
       }
     }
   } catch (_) {
-    // backend band/offline — demo mode chalega
+    // backend band/offline — khaali list chalegi
   }
   return [];
 }
@@ -392,6 +247,32 @@ Future<bool> ssInsert(String table, Map<String, dynamic> body) async {
     final r = await http
         .post(
           Uri.parse('$kSupabaseUrl/rest/v1/$table'),
+          headers: {
+            'apikey': kSupabaseKey,
+            'Authorization': 'Bearer $kSupabaseKey',
+            'Content-Type': 'application/json',
+            'Prefer': 'return=minimal',
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 8));
+    return r.statusCode < 300;
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<bool> ssPatch(
+  String table,
+  Map<String, String> filter,
+  Map<String, dynamic> body,
+) async {
+  try {
+    final uri = Uri.parse('$kSupabaseUrl/rest/v1/$table')
+        .replace(queryParameters: filter);
+    final r = await http
+        .patch(
+          uri,
           headers: {
             'apikey': kSupabaseKey,
             'Authorization': 'Bearer $kSupabaseKey',
@@ -935,31 +816,9 @@ class PrincipalPage extends StatefulWidget {
 }
 
 class _PrincipalPageState extends State<PrincipalPage> {
-  final List<StudentDemo> _students = seedStudents();
-  final List<NoticeItem> _notices = seedNotices();
-  final List<ApprovalItem> _approvals = [
-    ApprovalItem(
-      id: 1,
-      kind: 'teacher-att',
-      title: 'Rahul Sharma ki attendance',
-      desc: 'Teacher aaj school aaye — Maths, Class 8B teacher',
-    ),
-    ApprovalItem(
-      id: 2,
-      kind: 'teacher-reg',
-      title: 'Aman Gupta — naya Teacher',
-      desc:
-          'English, Class 7 ke liye register kiya — approve karke portal kholo',
-    ),
-    ApprovalItem(
-      id: 3,
-      kind: 'student-reg',
-      title: 'Meera Nair — naya Student',
-      desc: 'Class 8B • Umar 13 • Papa: Suresh Nair',
-      newName: 'Meera Nair',
-      newCls: 'Class 8B',
-    ),
-  ];
+  final List<StudentRecord> _students = [];
+  final List<NoticeItem> _notices = [];
+  final List<ApprovalItem> _approvals = [];
   String _feeFilter = 'All';
   String _nType = 'general';
   String _nLang = 'Hinglish';
@@ -971,17 +830,20 @@ class _PrincipalPageState extends State<PrincipalPage> {
   bool _registered = false;
   bool _editingReg = true;
   int? _livePresentCount;
-  final _schoolNameCtrl = TextEditingController(
-    text: kDefaultStructure.schoolName,
-  );
-  final _principalNameCtrl = TextEditingController(
-    text: kDefaultStructure.principalName,
-  );
-  final _mobileCtrl = TextEditingController(text: kDefaultStructure.mobile);
-  final _sectionsCtrl = TextEditingController(text: 'A, B');
-  String _fromClass = '6';
-  String _toClass = '10';
-  final Set<String> _regMediums = {'Hindi', 'English'};
+  int? _liveTeachersPresent;
+  int _liveTeacherCount = 0;
+  final _schoolNameCtrl = TextEditingController();
+  final _principalNameCtrl = TextEditingController();
+  final _mobileCtrl = TextEditingController();
+  final _sectionsCtrl = TextEditingController();
+  String _fromClass = '1';
+  String _toClass = '12';
+  final Set<String> _regMediums = {};
+  // ---- Student Admission (asli data live backend me) ----
+  final _admNameCtrl = TextEditingController();
+  final _admRollCtrl = TextEditingController();
+  String _admClassroom = '';
+  bool _admFeesPaid = false;
 
   @override
   void initState() {
@@ -990,6 +852,145 @@ class _PrincipalPageState extends State<PrincipalPage> {
     _loadLiveSchool();
     _loadLiveNotices();
     _loadLiveAttendance();
+    _loadLiveStudents();
+    _loadLiveApprovals();
+  }
+
+  Future<void> _loadLiveStudents() async {
+    final rows = await ssFetch('ss_students', {
+      'select': '*',
+      'order': 'created_at.asc',
+      'limit': '500',
+    });
+    if (!mounted) return;
+    setState(() {
+      _students
+        ..clear()
+        ..addAll(
+          rows.map(
+            (r) => StudentRecord(
+              name: (r['name'] ?? '').toString(),
+              cls: (r['classroom'] ?? '').toString(),
+              roll: r['roll'] is int ? r['roll'] as int : 0,
+              age: 0,
+              father: '',
+              attPct: r['att_pct'] is int ? r['att_pct'] as int : 0,
+              feesPaid: r['fees_paid'] == true,
+              today: 'Present',
+            ),
+          ),
+        );
+    });
+  }
+
+  Future<void> _loadLiveApprovals() async {
+    final items = <ApprovalItem>[];
+    var nextId = 100;
+    final teachers = await ssFetch('ss_teachers', {
+      'select': '*',
+      'order': 'created_at.desc',
+      'limit': '50',
+    });
+    var activeCount = 0;
+    for (final r in teachers) {
+      final status = (r['status'] ?? '').toString();
+      if (status == 'active') activeCount++;
+      if (status == 'pending') {
+        final subjects = strListOf(r['subjects'], const []);
+        final classes = strListOf(r['classes'], const []);
+        items.add(
+          ApprovalItem(
+            id: nextId++,
+            kind: 'teacher-reg',
+            title: '${r['name'] ?? 'Teacher'} — naya Teacher',
+            desc:
+                '${subjects.join(', ')} • ${r['medium'] ?? ''} Medium • ${classes.length} classes padhayega',
+            backendId: (r['id'] ?? '').toString(),
+          ),
+        );
+      }
+    }
+    if (mounted) setState(() => _liveTeacherCount = activeCount);
+    final markers = await ssFetch('ss_attendance', {
+      'select': '*',
+      'classroom': 'eq.__teacher_attendance__',
+      'status': 'eq.Pending',
+      'order': 'created_at.desc',
+      'limit': '20',
+    });
+    for (final r in markers) {
+      items.add(
+        ApprovalItem(
+          id: nextId++,
+          kind: 'teacher-att-live',
+          title: '${r['student_name'] ?? 'Teacher'} ki attendance',
+          desc: 'Teacher aaj school aaye hain — approval baki hai',
+          backendId: (r['id'] ?? '').toString(),
+        ),
+      );
+    }
+    if (!mounted) return;
+    setState(() {
+      _approvals
+        ..clear()
+        ..addAll(items);
+    });
+  }
+
+  Future<void> _admitStudent() async {
+    final name = _admNameCtrl.text.trim();
+    if (name.isEmpty) {
+      showSnack(context, 'Student ka naam likho pehle');
+      return;
+    }
+    final classrooms = _structure.classrooms;
+    if (!_registered || classrooms.isEmpty) {
+      showSnack(
+        context,
+        'Pehle School Registration karo, fir student add karo',
+      );
+      return;
+    }
+    final classroom =
+        _admClassroom.isNotEmpty && classrooms.contains(_admClassroom)
+        ? _admClassroom
+        : classrooms.first;
+    final roll =
+        int.tryParse(_admRollCtrl.text.trim()) ??
+        (_students.where((s) => s.cls == classroom).length + 1);
+    final ok = await ssInsert('ss_students', {
+      'name': name,
+      'classroom': classroom,
+      'roll': roll,
+      'fees_paid': _admFeesPaid,
+      'att_pct': 0,
+    });
+    if (!mounted) return;
+    if (!ok) {
+      showSnack(
+        context,
+        'Backend me save nahi hua. Internet/backend check karo aur dobara try karo',
+      );
+      return;
+    }
+    setState(() {
+      _students.add(
+        StudentRecord(
+          name: name,
+          cls: classroom,
+          roll: roll,
+          age: 0,
+          father: '',
+          attPct: 0,
+          feesPaid: _admFeesPaid,
+          today: 'Present',
+        ),
+      );
+      _admNameCtrl.clear();
+      _admRollCtrl.clear();
+      _admFeesPaid = false;
+    });
+    await showSuccessDialog(context, '$name ka admission ho gaya!\n$classroom');
   }
 
   Future<void> _loadLiveSchool() async {
@@ -1039,14 +1040,28 @@ class _PrincipalPageState extends State<PrincipalPage> {
       'att_date': 'eq.$today',
       'limit': '200',
     });
-    if (rows.isEmpty || !mounted) return;
+    if (!mounted) return;
     final latest = <String, String>{};
+    final teacherNames = <String>{};
     for (final r in rows) {
-      final key = '${r['classroom']}|${r['student_name']}';
-      latest.putIfAbsent(key, () => (r['status'] ?? '').toString());
+      final classroom = (r['classroom'] ?? '').toString();
+      final status = (r['status'] ?? '').toString();
+      final markedBy = (r['marked_by'] ?? '').toString();
+      if (classroom == '__teacher_attendance__') {
+        if (status == 'Approved') {
+          teacherNames.add((r['student_name'] ?? '').toString());
+        }
+        continue;
+      }
+      if (markedBy.isNotEmpty) teacherNames.add(markedBy);
+      final key = '$classroom|${r['student_name']}';
+      latest.putIfAbsent(key, () => status);
     }
     final count = latest.values.where((v) => v == 'Present').length;
-    if (mounted) setState(() => _livePresentCount = count);
+    setState(() {
+      _livePresentCount = count;
+      _liveTeachersPresent = teacherNames.length;
+    });
   }
 
   Future<void> _loadRegistration() async {
@@ -1072,7 +1087,7 @@ class _PrincipalPageState extends State<PrincipalPage> {
             ..addAll(s.mediums);
         });
       } catch (_) {
-        // purana demo data ignore karo, default chalega
+        // purana local data ignore karo
       }
     }
   }
@@ -1417,17 +1432,13 @@ class _PrincipalPageState extends State<PrincipalPage> {
     _principalNameCtrl.dispose();
     _mobileCtrl.dispose();
     _sectionsCtrl.dispose();
+    _admNameCtrl.dispose();
+    _admRollCtrl.dispose();
     super.dispose();
   }
 
   int get _pending => _approvals.where((a) => a.status == 'Pending').length;
-  int get _teachersPresent {
-    var c = 1; // Priya Singh already approved
-    for (final a in _approvals) {
-      if (a.kind == 'teacher-att' && a.status == 'Approved') c++;
-    }
-    return c;
-  }
+  int get _teachersPresent => _liveTeachersPresent ?? 0;
 
   String _typeLabel(String t) {
     if (t == 'holiday') return 'Holiday / Chhutti';
@@ -1435,26 +1446,36 @@ class _PrincipalPageState extends State<PrincipalPage> {
     return 'General Announcement';
   }
 
-  void _decide(ApprovalItem a, bool ok) {
-    setState(() {
-      a.status = ok ? 'Approved' : 'Rejected';
-      if (ok && a.kind == 'student-reg' && a.newName != null) {
-        _students.add(
-          StudentDemo(
-            name: a.newName!,
-            cls: a.newCls ?? 'Class 8B',
-            roll: 20 + _students.length,
-            age: 13,
-            father: 'Suresh Nair',
-            attPct: 100,
-            feesPaid: false,
-            today: 'Present',
-          ),
+  Future<void> _decide(ApprovalItem a, bool ok) async {
+    // Live: pehle backend me decision save karo, fir screen update karo
+    if (a.backendId != null && a.backendId!.isNotEmpty) {
+      bool saved;
+      if (a.kind == 'teacher-reg') {
+        saved = await ssPatch(
+          'ss_teachers',
+          {'id': 'eq.${a.backendId}'},
+          {'status': ok ? 'active' : 'rejected'},
+        );
+      } else {
+        saved = await ssPatch(
+          'ss_attendance',
+          {'id': 'eq.${a.backendId}'},
+          {'status': ok ? 'Approved' : 'Rejected'},
         );
       }
-    });
+      if (!mounted) return;
+      if (!saved) {
+        showSnack(
+          context,
+          'Backend me save nahi hua. Internet/backend check karo',
+        );
+        return;
+      }
+    }
+    if (!mounted) return;
+    setState(() => a.status = ok ? 'Approved' : 'Rejected');
     if (ok) {
-      showSuccessDialog(context, '${a.title}\nApprove ho gaya!');
+      await showSuccessDialog(context, '${a.title}\nApprove ho gaya!');
     } else {
       showSnack(context, 'Reject kar diya gaya');
     }
@@ -1495,9 +1516,7 @@ class _PrincipalPageState extends State<PrincipalPage> {
 
   @override
   Widget build(BuildContext context) {
-    final studentsPresent =
-        _livePresentCount ??
-        _students.where((s) => s.today == 'Present').length;
+    final studentsPresent = _livePresentCount ?? 0;
     final unpaid = _students.where((s) => !s.feesPaid).length;
     final filtered = _students.where((s) {
       if (_feeFilter == 'Unpaid') return !s.feesPaid;
@@ -1562,7 +1581,7 @@ class _PrincipalPageState extends State<PrincipalPage> {
                   children: [
                     StatCard(
                       value: _teachersPresent,
-                      suffix: '/2',
+                      suffix: '',
                       label: 'Teachers present today',
                       color: const Color(0xFF16A34A),
                     ),
@@ -1602,7 +1621,7 @@ class _PrincipalPageState extends State<PrincipalPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${_students.length} Students • 2 Teachers',
+                              '${_students.length} Students • $_liveTeacherCount Teachers',
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w900,
@@ -1610,7 +1629,7 @@ class _PrincipalPageState extends State<PrincipalPage> {
                               ),
                             ),
                             const Text(
-                              'Class 8B + Class 9A (demo data)',
+                              '${_structure.schoolName} • Class ${_structure.fromClass}-${_structure.toClass}',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Color(0xFF64748B),
@@ -1853,7 +1872,113 @@ class _PrincipalPageState extends State<PrincipalPage> {
                         ),
                       ),
                       const SizedBox(height: 16),
+                      if (_notices.isEmpty)
+                        const Text(
+                          'Abhi koi notice nahi hai. Upar se pehla notice bhejo.',
+                          style: TextStyle(
+                            color: Color(0xFF64748B),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ..._notices.map(noticeTile),
+                    ],
+                  ),
+                ),
+              ),
+              FadeSlide(
+                delayMs: 350,
+                child: sectionCard(
+                  title: 'Student Admission — Baccha Add Karo',
+                  sub: 'Asli bacche ka naam yahan add karo. Wahi baccha Teacher ki attendance list aur Fees list me live dikhega.',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Student ka Naam',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF17245C),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _admNameCtrl,
+                        decoration: fieldDeco(
+                          'Asli bacche ka poora naam likho',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Class / Section / Medium',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF17245C),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      dropdownField(
+                        _admClassroom.isNotEmpty &&
+                                _structure.classrooms.contains(_admClassroom)
+                            ? _admClassroom
+                            : (_structure.classrooms.isEmpty
+                                  ? ''
+                                  : _structure.classrooms.first),
+                        _structure.classrooms,
+                        (v) => setState(() => _admClassroom = v),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Roll Number (khaali chhodo to auto banega)',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF17245C),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _admRollCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: fieldDeco('e.g. 12'),
+                      ),
+                      SwitchListTile(
+                        title: const Text(
+                          'Fees pehle se paid hai?',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        value: _admFeesPaid,
+                        onChanged: (v) => setState(() => _admFeesPaid = v),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF16A34A),
+                            padding: const EdgeInsets.symmetric(vertical: 15),
+                          ),
+                          onPressed: _admitStudent,
+                          child: const Text(
+                            'Student Add Karo — Live',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        '${_students.length} bacche live system me hain',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: Color(0xFF64748B),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -2108,13 +2233,10 @@ class _TeacherPageState extends State<TeacherPage> {
   String _tName = '';
   final _tNameCtrl = TextEditingController();
   String _tMedium = 'Both'; // Hindi | English | Both
-  final Set<String> _tSubjects = {'Maths'};
-  final Set<String> _tClasses = {
-    'Class 8-B (Hindi Medium)',
-    'Class 9-A (English Medium)',
-  };
+  final Set<String> _tSubjects = {};
+  final Set<String> _tClasses = {};
   String _selectedClassroom = 'Class 8-B (Hindi Medium)';
-  List<StudentDemo> _roster = [];
+  List<StudentRecord> _roster = [];
   bool _profileSaved = false;
   bool _schoolLoaded = false;
   SchoolStructure _liveStructure = kDefaultStructure;
@@ -2140,7 +2262,7 @@ class _TeacherPageState extends State<TeacherPage> {
       setState(() {
         _liveStructure = structureFromRow(schools.first);
         _schoolLoaded = true;
-        _roster = rosterFor(_selectedClassroom);
+        _loadLiveRoster();
       });
     }
     // Teacher profile live se lao
@@ -2175,12 +2297,29 @@ class _TeacherPageState extends State<TeacherPage> {
           _profileSaved = true;
           if (!_tClasses.contains(_selectedClassroom)) {
             _selectedClassroom = classes.first;
-            _roster = _schoolLoaded
-                ? rosterFor(_selectedClassroom)
-                : <StudentDemo>[];
+            _roster = <StudentRecord>[];
+            if (_schoolLoaded) _loadLiveRoster();
           }
         }
       });
+    }
+    // Meri attendance ka live status (Pending/Approved)
+    if (_tName.isNotEmpty) {
+      final markers = await ssFetch('ss_attendance', {
+        'select': '*',
+        'classroom': 'eq.__teacher_attendance__',
+        'student_name': 'eq.$_tName',
+        'order': 'created_at.desc',
+        'limit': '1',
+      });
+      if (markers.isNotEmpty && mounted) {
+        final st = (markers.first['status'] ?? '').toString();
+        if (st == 'Approved') {
+          setState(() => _myAtt = 'Approved');
+        } else if (st == 'Pending') {
+          setState(() => _myAtt = 'Pending Approval');
+        }
+      }
     }
     // Notices live se lao
     final notices = await ssFetch('ss_notices', {
@@ -2216,14 +2355,15 @@ class _TeacherPageState extends State<TeacherPage> {
         _tMedium = (m['medium'] ?? 'Both').toString();
         _tSubjects
           ..clear()
-          ..addAll(subjects.isEmpty ? ['Maths'] : subjects);
+          ..addAll(subjects);
         _tClasses
           ..clear()
           ..addAll(classes);
         _profileSaved = true;
         if (classes.isNotEmpty) {
           _selectedClassroom = classes.first;
-          _roster = _schoolLoaded ? rosterFor(classes.first) : <StudentDemo>[];
+          _roster = <StudentRecord>[];
+          if (_schoolLoaded) _loadLiveRoster();
         }
       });
     } catch (_) {
@@ -2234,7 +2374,8 @@ class _TeacherPageState extends State<TeacherPage> {
   void _selectClassroom(String classroom) {
     setState(() {
       _selectedClassroom = classroom;
-      _roster = _schoolLoaded ? rosterFor(classroom) : <StudentDemo>[];
+      _roster = <StudentRecord>[];
+      if (_schoolLoaded) _loadLiveRoster();
     });
   }
 
@@ -2277,9 +2418,8 @@ class _TeacherPageState extends State<TeacherPage> {
       _profileSaved = true;
       if (!_tClasses.contains(_selectedClassroom)) {
         _selectedClassroom = _tClasses.first;
-        _roster = _schoolLoaded
-            ? rosterFor(_selectedClassroom)
-            : <StudentDemo>[];
+        _roster = <StudentRecord>[];
+        if (_schoolLoaded) _loadLiveRoster();
       }
     });
     await showSuccessDialog(
@@ -2303,6 +2443,59 @@ class _TeacherPageState extends State<TeacherPage> {
     _nMsg.dispose();
     _tNameCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadLiveRoster() async {
+    if (!_schoolLoaded) {
+      if (mounted) setState(() => _roster = []);
+      return;
+    }
+    final classroom = _selectedClassroom;
+    final rows = await ssFetch('ss_students', {
+      'select': '*',
+      'classroom': 'eq.$classroom',
+      'order': 'roll.asc',
+      'limit': '200',
+    });
+    if (!mounted) return;
+    final list = rows
+        .map(
+          (r) => StudentRecord(
+            name: (r['name'] ?? '').toString(),
+            cls: classroom,
+            roll: r['roll'] is int ? r['roll'] as int : 0,
+            age: 0,
+            father: '',
+            attPct: r['att_pct'] is int ? r['att_pct'] as int : 0,
+            feesPaid: r['fees_paid'] == true,
+            today: 'Present',
+          ),
+        )
+        .toList();
+    final now = DateTime.now();
+    final todayStr =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final attRows = await ssFetch('ss_attendance', {
+      'select': '*',
+      'classroom': 'eq.$classroom',
+      'att_date': 'eq.$todayStr',
+      'order': 'created_at.desc',
+      'limit': '200',
+    });
+    final latest = <String, String>{};
+    for (final r in attRows) {
+      latest.putIfAbsent(
+        (r['student_name'] ?? '').toString(),
+        () => (r['status'] ?? '').toString(),
+      );
+    }
+    for (final s in list) {
+      final st = latest[s.name];
+      if (st != null && st.isNotEmpty) s.today = st;
+    }
+    if (!mounted) return;
+    if (_selectedClassroom != classroom) return;
+    setState(() => _roster = list);
   }
 
   Widget _teacherProfileCard() {
@@ -2443,9 +2636,8 @@ class _TeacherPageState extends State<TeacherPage> {
                   if (_tClasses.isNotEmpty &&
                       !_tClasses.contains(_selectedClassroom)) {
                     _selectedClassroom = _tClasses.first;
-                    _roster = _schoolLoaded
-                        ? rosterFor(_selectedClassroom)
-                        : <StudentDemo>[];
+                    _roster = <StudentRecord>[];
+                    if (_schoolLoaded) _loadLiveRoster();
                   }
                 }),
               );
@@ -2470,11 +2662,30 @@ class _TeacherPageState extends State<TeacherPage> {
     );
   }
 
-  void _markAttendance() {
+  Future<void> _markAttendance() async {
+    if (_tName.isEmpty) {
+      showSnack(context, 'Pehle Profile me apna naam likh ke Save karo');
+      return;
+    }
     setState(() => _myAtt = 'Pending Approval');
+    final ok = await ssInsert('ss_attendance', {
+      'classroom': '__teacher_attendance__',
+      'student_name': _tName,
+      'status': 'Pending',
+      'marked_by': _tName,
+    });
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _myAtt = 'Not Marked');
+      showSnack(
+        context,
+        'Backend me save nahi hua. Internet/backend check karo',
+      );
+      return;
+    }
     showSnack(
       context,
-      'Attendance lag gayi! Principal ke paas approval ke liye gayi (live version me sync hoga)',
+      'Attendance lag gayi! Principal ke paas approval ke liye gayi hai.',
     );
   }
 
@@ -2550,7 +2761,7 @@ class _TeacherPageState extends State<TeacherPage> {
     showSnack(context, 'Notice bhej diya! Sab apps me live dikhega.');
   }
 
-  Widget _attBtn(StudentDemo s, String val) {
+  Widget _attBtn(StudentRecord s, String val) {
     final selected = s.today == val;
     final isPresent = val == 'Present';
     return GestureDetector(
@@ -2584,6 +2795,10 @@ class _TeacherPageState extends State<TeacherPage> {
     if (_myAtt == 'Pending Approval') {
       badgeBg = const Color(0xFFFEF3C7);
       badgeFg = const Color(0xFF92400E);
+    }
+    if (_myAtt == 'Approved') {
+      badgeBg = const Color(0xFFDCFCE7);
+      badgeFg = const Color(0xFF166534);
     }
     return Scaffold(
       body: SafeArea(
@@ -2691,12 +2906,14 @@ class _TeacherPageState extends State<TeacherPage> {
                             backgroundColor: const Color(0xFF16A34A),
                             padding: const EdgeInsets.symmetric(vertical: 15),
                           ),
-                          onPressed: _myAtt == 'Pending Approval'
-                              ? null
-                              : _markAttendance,
+                          onPressed: _myAtt == 'Not Marked'
+                              ? () => _markAttendance()
+                              : null,
                           icon: const Icon(Icons.touch_app),
                           label: Text(
-                            _myAtt == 'Pending Approval'
+                            _myAtt == 'Approved'
+                                ? 'Attendance Approve Ho Gayi'
+                                : _myAtt == 'Pending Approval'
                                 ? 'Attendance Lag Gayi — Done'
                                 : 'Aaj Mai Aa Gaya — Attendance Laga Do',
                             style: const TextStyle(
@@ -2721,6 +2938,26 @@ class _TeacherPageState extends State<TeacherPage> {
                               color: Color(0xFF92400E),
                               fontSize: 13,
                               height: 1.45,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (_myAtt == 'Approved') ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0FDF4),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFBBF7D0)),
+                          ),
+                          child: const Text(
+                            'Principal ne aaj ki attendance approve kar di hai.',
+                            style: TextStyle(
+                              color: Color(0xFF166534),
+                              fontSize: 13,
+                              height: 1.45,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -3046,16 +3283,16 @@ class StudentPage extends StatefulWidget {
 }
 
 class _StudentPageState extends State<StudentPage> {
-  final StudentDemo _student = seedStudents().first;
   final List<HomeworkItem> _homework = [];
   final List<NoticeItem> _notices = [];
   String _studentName = '';
   final _studentNameCtrl = TextEditingController();
   int? _remoteAttPct;
+  int _myRoll = 0;
   final List<ChatMsg> _chat = [
     ChatMsg(
       false,
-      'Namaste! Mai tumhara AI Study Teacher hu. Padhai ka koi bhi sawal pucho — Maths, Science, English, sab chalega.',
+      'Namaste! AI Study Teacher abhi band hai — real AI key lagte hi yahan asli jawab milenge.',
     ),
   ];
   // ---- Meri Class / Section / Medium ----
@@ -3147,7 +3384,11 @@ class _StudentPageState extends State<StudentPage> {
       });
       if (stu.isNotEmpty && mounted) {
         final v = stu.first['att_pct'];
-        if (v is int) setState(() => _remoteAttPct = v);
+        final rv = stu.first['roll'];
+        setState(() {
+          if (v is int) _remoteAttPct = v;
+          if (rv is int) _myRoll = rv;
+        });
       }
     }
   }
@@ -3196,32 +3437,15 @@ class _StudentPageState extends State<StudentPage> {
   }
 
   String _aiAnswer(String q) {
+    // Sirf seedha hisaab (calculation) sahi hai — baaki sawalon par nakli jawab nahi denge.
     final s = q.toLowerCase();
     final m = RegExp(r'(\d+)\s*(x|×|\*)\s*(\d+)').firstMatch(s);
     if (m != null) {
       final a = int.parse(m.group(1)!);
       final b = int.parse(m.group(3)!);
-      return '$a × $b = ${a * b}\nSamajhne ke liye: $a ko $b baar jodo.';
+      return '$a × $b = ${a * b}';
     }
-    if (s.contains('photosynthesis')) {
-      return 'Photosynthesis matlab paudho ka khana banana process hai. Paudha suraj ki roshni, paani aur hawa ki CO2 se apna khana (glucose) banata hai, aur oxygen bahar nikalta hai. Isiliye ped hume saans lene wali hawa dete hain.';
-    }
-    if (s.contains('gravity') || s.contains('gurutv')) {
-      return 'Gravity wo taakat hai jo har cheez ko neeche ki taraf kheenchti hai. Isi liye seb ped se neeche girta hai aur chandrama dharti ke chaaron taraf ghoomta hai. Iski khoj Sir Isaac Newton ne ki thi.';
-    }
-    if (s.contains('samvidhan') || s.contains('constitution')) {
-      return 'India ka Samvidhan 26 January 1950 ko lagu hua. Isi din hum Republic Day manate hain. Isme desh ke saare bade niyam aur har nagarik ke adhikar likhe hain.';
-    }
-    if (s.contains('paani') || s.contains('water') || s.contains('jal')) {
-      return 'Paani ka chemical formula H2O hota hai — matlab 2 Hydrogen aur 1 Oxygen. Dharti par paani teen roop me milta hai: liquid, solid (barf), gas (bhaap).';
-    }
-    if (s.contains('essay') || s.contains('nibandh')) {
-      return 'Essay likhne ka aasan tareeka: 1) Title, 2) Introduction (2-3 line), 3) Main points (har point 3-4 line), 4) Conclusion. Pehle rough likho, fir saaf karke copy me likho.';
-    }
-    if (s.startsWith('hi') || s.contains('hello') || s.contains('namaste')) {
-      return 'Namaste! Padhai me kya madad karu? Maths ka sawal bhejo (jaise 12 x 9) ya Science ka koi topic pucho.';
-    }
-    return 'Accha sawal hai! Ye demo AI hai, isliye iss topic par mera jawab limited hai. Asli app me real AI Teacher judenga jo har sawal ka poora jawab dega. Abhi ke liye tum Maths multiplication (jaise 15 x 8), Photosynthesis, Gravity ya Samvidhan try karke dekho.';
+    return 'AI Study Teacher abhi live nahi hai, isiliye main nakli jawab nahi dunga. Real AI jodne ke liye AI ki API key lagegi — wo setup hote hi ye chat asli AI se chalegi.';
   }
 
   void _scrollChatBottom() {
@@ -3283,7 +3507,6 @@ class _StudentPageState extends State<StudentPage> {
 
   @override
   Widget build(BuildContext context) {
-    final s = _student;
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -3332,15 +3555,6 @@ class _StudentPageState extends State<StudentPage> {
                             }
                             setState(() => _studentName = n);
                             _saveStudentClass();
-                            unawaited(
-                              ssInsert('ss_students', {
-                                'name': n,
-                                'classroom': _myClassroom,
-                                'roll': 4,
-                                'fees_paid': false,
-                                'att_pct': 100,
-                              }),
-                            );
                             _loadLiveStudentData();
                             showSnack(
                               context,
@@ -3514,7 +3728,7 @@ class _StudentPageState extends State<StudentPage> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '$_myClassroom • Roll No. ${s.roll}',
+                                  '$_myClassroom • Roll No. $_myRoll',
                                   style: const TextStyle(
                                     color: Colors.white70,
                                     fontSize: 13,
@@ -3745,35 +3959,10 @@ class _StudentPageState extends State<StudentPage> {
                 delayMs: 320,
                 child: sectionCard(
                   title: 'AI Study Teacher',
-                  sub: 'Padhai ka sawal pucho, AI jawab dega. Ye demo AI hai — asli app me real AI judenga.',
+                  sub: 'Abhi band hai. Real AI key lagne par hi yahan jawab milega — koi nakli/demo jawab nahi.',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children:
-                            [
-                                  'Photosynthesis kya hota hai?',
-                                  '15 x 8 kitna hota hai?',
-                                  'Gravity kya hai?',
-                                  'India ka samvidhan kab bana?',
-                                ]
-                                .map(
-                                  (q) => ActionChip(
-                                    label: Text(
-                                      q,
-                                      style: const TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    onPressed: () => _sendUser(q),
-                                  ),
-                                )
-                                .toList(),
-                      ),
-                      const SizedBox(height: 12),
                       Container(
                         height: 290,
                         decoration: BoxDecoration(
