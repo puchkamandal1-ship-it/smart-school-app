@@ -66,6 +66,8 @@ jobs:
           ls -lh ~/.android/debug.keystore
 
       - name: Teen APK build karo (Principal, Teacher, Student)
+        env:
+          GROQ_KEY: ${{ secrets.GROQ_KEY }}
         run: |
           mkdir -p out
           GRADLE=$(ls android/app/build.gradle.kts android/app/build.gradle 2>/dev/null | head -1)
@@ -84,7 +86,7 @@ jobs:
               cp "assets/icons/$role/mipmap-$d/ic_launcher.png" "android/app/src/main/res/mipmap-$d/ic_launcher.png"
             done
             echo "Premium icon lag gaya: $role"
-            flutter build apk --release --dart-define=ROLE=$role
+            flutter build apk --release --dart-define=ROLE=$role --dart-define=GROQ_KEY="$GROQ_KEY"
             cp build/app/outputs/flutter-apk/app-release.apk "out/$FILE"
             rm -rf build
           done

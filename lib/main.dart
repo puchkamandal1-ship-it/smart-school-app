@@ -208,6 +208,9 @@ const SchoolStructure kDefaultStructure = SchoolStructure(
    offline fallback hai, crash nahi hota. */
 const String kSupabaseUrl = 'https://sxeajlndhyvyxcbizrxn.supabase.co';
 const String kSupabaseKey = 'sb_publishable_VjFiQkeRBYqJAW3FHVypTg_yWp4dX68';
+// Groq AI (free key user ne di hai). Launch se pehle isey backend proxy ke peeche chhupana hoga.
+const String kGroqKey = String.fromEnvironment('GROQ_KEY', defaultValue: '');
+const String kGroqModel = 'openai/gpt-oss-20b';
 
 List<String> strListOf(dynamic v, List<String> fallback) {
   if (v is List && v.isNotEmpty) return v.map((e) => e.toString()).toList();
@@ -407,6 +410,60 @@ class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
           shape: BoxShape.circle,
         ),
       ),
+    );
+  }
+}
+
+class TypingDots extends StatefulWidget {
+  const TypingDots({super.key});
+
+  @override
+  State<TypingDots> createState() => _TypingDotsState();
+}
+
+class _TypingDotsState extends State<TypingDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat();
+
+  double _pulse(double phase) {
+    final p = phase % 1.0;
+    return 0.55 + 0.65 * (1 - ((p - 0.5).abs() * 2));
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (c, _) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(3, (i) {
+            return Padding(
+              padding: EdgeInsets.only(right: i == 2 ? 0 : 5),
+              child: Transform.scale(
+                scale: _pulse(_c.value * 1.6 - i * 0.22),
+                child: Container(
+                  width: 9,
+                  height: 9,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF4F46E5),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            );
+          }),
+        );
+      },
     );
   }
 }
@@ -3292,7 +3349,7 @@ class _StudentPageState extends State<StudentPage> {
   final List<ChatMsg> _chat = [
     ChatMsg(
       false,
-      'Namaste! AI Study Teacher abhi band hai — real AI key lagte hi yahan asli jawab milenge.',
+      'Namaste! Mai tumhara AI Study Teacher hu. Padhai ka koi bhi sawal pucho — Maths, Science, English, sab chalega.',
     ),
   ];
   // ---- Meri Class / Section / Medium ----
@@ -3436,16 +3493,41 @@ class _StudentPageState extends State<StudentPage> {
     super.dispose();
   }
 
-  String _aiAnswer(String q) {
-    // Sirf seedha hisaab (calculation) sahi hai — baaki sawalon par nakli jawab nahi denge.
-    final s = q.toLowerCase();
-    final m = RegExp(r'(\d+)\s*(x|×|\*)\s*(\d+)').firstMatch(s);
-    if (m != null) {
-      final a = int.parse(m.group(1)!);
-      final b = int.parse(m.group(3)!);
-      return '$a × $b = ${a * b}';
+  Future<String> _askGroq(String question) async {
+    if (kGroqKey.isEmpty) throw Exception('Groq key missing');
+    final r = await http
+        .post(
+          Uri.parse('https://api.groq.com/openai/v1/chat/completions'),
+          headers: {
+            'Authorization': 'Bearer $kGroqKey',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'model': kGroqModel,
+            'messages': [
+              {
+                'role': 'system',
+                'content': 'Tum ek Indian school ke baccho ke AI Study Teacher ho. Jawab Hindi/Hinglish mix me, simple shabdo me, chhota aur saaf do (3-5 line). Maths ho to step-by-step samjhao. Galat ya adult content kabhi mat do. Agar sawal padhai se bahar hai to pyar se padhai ki taraf le jao.',
+              },
+              {'role': 'user', 'content': question},
+            ],
+            'temperature': 0.4,
+            'max_tokens': 700,
+          }),
+        )
+        .timeout(const Duration(seconds: 30));
+    if (r.statusCode != 200) {
+      throw Exception('Groq HTTP ${r.statusCode}');
     }
-    return 'AI Study Teacher abhi live nahi hai, isiliye main nakli jawab nahi dunga. Real AI jodne ke liye AI ki API key lagegi — wo setup hote hi ye chat asli AI se chalegi.';
+    final decoded = jsonDecode(r.body) as Map<String, dynamic>;
+    final choices = decoded['choices'] as List?;
+    if (choices == null || choices.isEmpty) {
+      throw Exception('Khaali jawab');
+    }
+    final message = (choices.first as Map<String, dynamic>)['message'] as Map?;
+    final content = (message?['content'] ?? '').toString().trim();
+    if (content.isEmpty) throw Exception('Khaali jawab');
+    return content;
   }
 
   void _scrollChatBottom() {
@@ -3460,17 +3542,31 @@ class _StudentPageState extends State<StudentPage> {
     });
   }
 
-  void _sendUser(String raw) {
+  Future<void> _sendUser(String raw) async {
     final t = raw.trim();
     if (t.isEmpty) return;
-    setState(() => _chat.add(ChatMsg(true, t)));
+    setState(() {
+      _chat.add(ChatMsg(true, t));
+      _chat.add(ChatMsg(false, '__thinking__'));
+    });
     _chatCtrl.clear();
     _scrollChatBottom();
-    Future.delayed(const Duration(milliseconds: 650), () {
-      if (!mounted) return;
-      setState(() => _chat.add(ChatMsg(false, _aiAnswer(t))));
-      _scrollChatBottom();
+    String answer;
+    try {
+      answer = await _askGroq(t);
+    } catch (_) {
+      answer = 'Abhi AI se jawab nahi mila. Internet check karo aur dobara sawal pucho. (Roz ki free limit khatam ho gayi ho to kal dobara chalega.)';
+    }
+    if (!mounted) return;
+    setState(() {
+      final idx = _chat.indexWhere((m) => m.text == '__thinking__');
+      if (idx >= 0) {
+        _chat[idx] = ChatMsg(false, answer);
+      } else {
+        _chat.add(ChatMsg(false, answer));
+      }
     });
+    _scrollChatBottom();
   }
 
   Widget _barcode() {
@@ -3959,7 +4055,7 @@ class _StudentPageState extends State<StudentPage> {
                 delayMs: 320,
                 child: sectionCard(
                   title: 'AI Study Teacher',
-                  sub: 'Abhi band hai. Real AI key lagne par hi yahan jawab milega — koi nakli/demo jawab nahi.',
+                  sub: 'Sawal likho, asli AI (Groq) jawab dega. Jawab aane me 2-3 second lag sakta hai.',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -4009,18 +4105,26 @@ class _StudentPageState extends State<StudentPage> {
                                           color: const Color(0xFFE2E8F0),
                                         ),
                                 ),
-                                child: Text(
-                                  msg.me
-                                      ? msg.text
-                                      : 'AI Teacher:\n${msg.text}',
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    height: 1.45,
-                                    color: msg.me
-                                        ? Colors.white
-                                        : const Color(0xFF0F172A),
-                                  ),
-                                ),
+                                child: (!msg.me && msg.text == '__thinking__')
+                                    ? const Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          vertical: 6,
+                                          horizontal: 2,
+                                        ),
+                                        child: TypingDots(),
+                                      )
+                                    : Text(
+                                        msg.me
+                                            ? msg.text
+                                            : 'AI Teacher:\n${msg.text}',
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          height: 1.45,
+                                          color: msg.me
+                                              ? Colors.white
+                                              : const Color(0xFF0F172A),
+                                        ),
+                                      ),
                               ),
                             );
                           },
