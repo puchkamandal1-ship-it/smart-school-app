@@ -221,26 +221,29 @@ Future<List<Map<String, dynamic>>> ssFetch(
   String table, [
   Map<String, String> params = const {},
 ]) async {
-  try {
-    final uri = Uri.parse('$kSupabaseUrl/rest/v1/$table')
-        .replace(queryParameters: params.isEmpty ? null : params);
-    final r = await http
-        .get(
-          uri,
-          headers: {
-            'apikey': kSupabaseKey,
-            'Authorization': 'Bearer $kSupabaseKey',
-          },
-        )
-        .timeout(const Duration(seconds: 8));
-    if (r.statusCode == 200) {
-      final decoded = jsonDecode(r.body);
-      if (decoded is List) {
-        return decoded.whereType<Map<String, dynamic>>().toList();
+  // Mobile network kabhi dheema hota hai — 2 baar try karo
+  for (var attempt = 0; attempt < 2; attempt++) {
+    try {
+      final uri = Uri.parse('$kSupabaseUrl/rest/v1/$table')
+          .replace(queryParameters: params.isEmpty ? null : params);
+      final r = await http
+          .get(
+            uri,
+            headers: {
+              'apikey': kSupabaseKey,
+              'Authorization': 'Bearer $kSupabaseKey',
+            },
+          )
+          .timeout(const Duration(seconds: 12));
+      if (r.statusCode == 200) {
+        final decoded = jsonDecode(r.body);
+        if (decoded is List) {
+          return decoded.whereType<Map<String, dynamic>>().toList();
+        }
       }
+    } catch (_) {
+      // backend band/offline — dusri baar try karo, fir khaali list
     }
-  } catch (_) {
-    // backend band/offline — khaali list chalegi
   }
   return [];
 }
@@ -3358,6 +3361,8 @@ class _StudentPageState extends State<StudentPage> {
   String _myMedium = 'Hindi';
   String _todayStatus = '—';
   String _liveSchoolName = 'Smart School';
+  bool _schoolLoaded = false;
+  bool _liveLoading = false;
   List<String> _classOpts = const ['6', '7', '8', '9', '10'];
   List<String> _sectionOpts = const ['A', 'B'];
   List<String> _mediumOpts = const ['Hindi', 'English'];
@@ -3369,85 +3374,109 @@ class _StudentPageState extends State<StudentPage> {
     _loadLiveStudentData();
   }
 
-  Future<void> _loadLiveStudentData() async {
-    final schools = await ssFetch('ss_schools', {
-      'select': '*',
-      'order': 'created_at.desc',
-      'limit': '1',
-    });
-    if (schools.isNotEmpty && mounted) {
-      final s = structureFromRow(schools.first);
+  Future<bool> _loadLiveStudentData() async {
+    // Pehle phone me save hua naam/class lao, taaki sahi naam se record mile
+    await _loadStudentClass();
+    if (!mounted) return false;
+    setState(() => _liveLoading = true);
+    var gotSchool = false;
+    try {
+      final results = await Future.wait([
+        ssFetch('ss_schools', {
+          'select': '*',
+          'order': 'created_at.desc',
+          'limit': '1',
+        }),
+        ssFetch('ss_notices', {
+          'select': '*',
+          'order': 'created_at.desc',
+          'limit': '10',
+        }),
+        ssFetch('ss_homework', {
+          'select': '*',
+          'order': 'created_at.desc',
+          'limit': '10',
+        }),
+      ]);
+      final schools = results[0];
+      final notices = results[1];
+      final homework = results[2];
+      if (!mounted) return _schoolLoaded;
       setState(() {
-        _liveSchoolName = s.schoolName;
-        _classOpts = [
-          for (var c = s.fromClass; c <= s.toClass; c++) c.toString(),
-        ];
-        _sectionOpts = s.sections;
-        _mediumOpts = s.mediums;
-        if (!_classOpts.contains(_myClass)) _myClass = _classOpts.first;
-        if (!_sectionOpts.contains(_mySection)) _mySection = _sectionOpts.first;
-        if (!_mediumOpts.contains(_myMedium)) _myMedium = _mediumOpts.first;
-      });
-    }
-    final notices = await ssFetch('ss_notices', {
-      'select': '*',
-      'order': 'created_at.desc',
-      'limit': '10',
-    });
-    if (notices.isNotEmpty && mounted) {
-      setState(
-        () => _notices
-          ..clear()
-          ..addAll(noticesFromRows(notices)),
-      );
-    }
-    final homework = await ssFetch('ss_homework', {
-      'select': '*',
-      'order': 'created_at.desc',
-      'limit': '10',
-    });
-    if (homework.isNotEmpty && mounted) {
-      setState(
-        () => _homework
-          ..clear()
-          ..addAll(
-            homework.map(
-              (r) => HomeworkItem(
-                sub: (r['subject'] ?? 'General').toString(),
-                text: (r['text'] ?? '').toString(),
-                cls: (r['classroom'] ?? '').toString(),
+        if (schools.isNotEmpty) {
+          gotSchool = true;
+          _schoolLoaded = true;
+          final s = structureFromRow(schools.first);
+          _liveSchoolName = s.schoolName;
+          _classOpts = [
+            for (var c = s.fromClass; c <= s.toClass; c++) c.toString(),
+          ];
+          _sectionOpts = s.sections;
+          _mediumOpts = s.mediums;
+          if (_classOpts.isNotEmpty && !_classOpts.contains(_myClass)) {
+            _myClass = _classOpts.first;
+          }
+          if (_sectionOpts.isNotEmpty && !_sectionOpts.contains(_mySection)) {
+            _mySection = _sectionOpts.first;
+          }
+          if (_mediumOpts.isNotEmpty && !_mediumOpts.contains(_myMedium)) {
+            _myMedium = _mediumOpts.first;
+          }
+        }
+        if (notices.isNotEmpty) {
+          _notices
+            ..clear()
+            ..addAll(noticesFromRows(notices));
+        }
+        if (homework.isNotEmpty) {
+          _homework
+            ..clear()
+            ..addAll(
+              homework.map(
+                (r) => HomeworkItem(
+                  sub: (r['subject'] ?? 'General').toString(),
+                  text: (r['text'] ?? '').toString(),
+                  cls: (r['classroom'] ?? '').toString(),
+                ),
               ),
-            ),
-          ),
-      );
-    }
-    final att = await ssFetch('ss_attendance', {
-      'select': '*',
-      'student_name': 'eq.$_studentName',
-      'order': 'created_at.desc',
-      'limit': '1',
-    });
-    if (att.isNotEmpty && mounted) {
-      setState(
-        () => _todayStatus = (att.first['status'] ?? _todayStatus).toString(),
-      );
-    }
-    if (_studentName.isNotEmpty) {
-      final stu = await ssFetch('ss_students', {
-        'select': '*',
-        'name': 'eq.$_studentName',
-        'order': 'created_at.desc',
-        'limit': '1',
+            );
+        }
       });
-      if (stu.isNotEmpty && mounted) {
-        final v = stu.first['att_pct'];
-        final rv = stu.first['roll'];
+      if (_studentName.isNotEmpty) {
+        final results2 = await Future.wait([
+          ssFetch('ss_attendance', {
+            'select': '*',
+            'student_name': 'eq.$_studentName',
+            'order': 'created_at.desc',
+            'limit': '1',
+          }),
+          ssFetch('ss_students', {
+            'select': '*',
+            'name': 'eq.$_studentName',
+            'order': 'created_at.desc',
+            'limit': '1',
+          }),
+        ]);
+        final att = results2[0];
+        final stu = results2[1];
+        if (!mounted) return gotSchool;
         setState(() {
-          if (v is int) _remoteAttPct = v;
-          if (rv is int) _myRoll = rv;
+          if (att.isNotEmpty) {
+            _todayStatus = (att.first['status'] ?? _todayStatus).toString();
+          }
+          if (stu.isNotEmpty) {
+            final v = stu.first['att_pct'];
+            final rv = stu.first['roll'];
+            if (v is int) _remoteAttPct = v;
+            if (rv is int) _myRoll = rv;
+          }
         });
       }
+    } catch (_) {
+      // neeche loading band ho jayegi
     }
+    if (mounted) setState(() => _liveLoading = false);
+    return gotSchool;
   }
 
   Future<void> _loadStudentClass() async {
@@ -3610,8 +3639,12 @@ class _StudentPageState extends State<StudentPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const FadeSlide(
-                child: AppHeader(roleLine: 'Student • Student App'),
+              FadeSlide(
+                child: AppHeader(
+                  roleLine: _schoolLoaded
+                      ? '$_liveSchoolName • Student App'
+                      : 'Student App (live load ho raha hai...)',
+                ),
               ),
               const SizedBox(height: 12),
               FadeSlide(
@@ -3741,6 +3774,63 @@ class _StudentPageState extends State<StudentPage> {
                           fontWeight: FontWeight.w800,
                           color: Color(0xFF4F46E5),
                         ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _schoolLoaded
+                                  ? const Color(0xFFDCFCE7)
+                                  : const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_schoolLoaded) ...[
+                                  const LiveDot(),
+                                  const SizedBox(width: 6),
+                                ],
+                                Text(
+                                  _schoolLoaded
+                                      ? 'Live Connected'
+                                      : _liveLoading
+                                      ? 'Live load ho raha hai...'
+                                      : 'Live nahi mila — Refresh dabao',
+                                  style: TextStyle(
+                                    color: _schoolLoaded
+                                        ? const Color(0xFF166534)
+                                        : const Color(0xFF92400E),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Spacer(),
+                          TextButton.icon(
+                            onPressed: _liveLoading
+                                ? null
+                                : () async {
+                                    final ok = await _loadLiveStudentData();
+                                    if (!mounted) return;
+                                    showSnack(
+                                      context,
+                                      ok
+                                          ? 'Live data aa gaya: $_liveSchoolName'
+                                          : 'Backend nahi mila. Internet check karo aur dobara dabao',
+                                    );
+                                  },
+                            icon: const Icon(Icons.refresh, size: 18),
+                            label: const Text('Refresh'),
+                          ),
+                        ],
                       ),
                     ],
                   ),
