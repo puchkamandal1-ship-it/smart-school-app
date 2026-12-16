@@ -3,6 +3,7 @@ out-apks/
 out-v101/
 out-v110/
 out-v120/
+out-v121/
 .dart_tool/
 .packages
 .pub-cache/

@@ -2105,7 +2105,8 @@ class TeacherPage extends StatefulWidget {
 
 class _TeacherPageState extends State<TeacherPage> {
   // ---- Teacher Profile: Medium + Subjects + Multiple Classes ----
-  String _tName = 'Rahul Sharma';
+  String _tName = '';
+  final _tNameCtrl = TextEditingController();
   String _tMedium = 'Both'; // Hindi | English | Both
   final Set<String> _tSubjects = {'Maths'};
   final Set<String> _tClasses = {
@@ -2113,8 +2114,9 @@ class _TeacherPageState extends State<TeacherPage> {
     'Class 9-A (English Medium)',
   };
   String _selectedClassroom = 'Class 8-B (Hindi Medium)';
-  List<StudentDemo> _roster = rosterFor('Class 8-B (Hindi Medium)');
+  List<StudentDemo> _roster = [];
   bool _profileSaved = false;
+  bool _schoolLoaded = false;
   SchoolStructure _liveStructure = kDefaultStructure;
 
   List<String> get _classOptions =>
@@ -2135,7 +2137,11 @@ class _TeacherPageState extends State<TeacherPage> {
       'limit': '1',
     });
     if (schools.isNotEmpty && mounted) {
-      setState(() => _liveStructure = structureFromRow(schools.first));
+      setState(() {
+        _liveStructure = structureFromRow(schools.first);
+        _schoolLoaded = true;
+        _roster = rosterFor(_selectedClassroom);
+      });
     }
     // Teacher profile live se lao
     final teachers = await ssFetch('ss_teachers', {
@@ -2154,6 +2160,8 @@ class _TeacherPageState extends State<TeacherPage> {
       final classes = strListOf(chosen['classes'], const []);
       final subjects = strListOf(chosen['subjects'], const []);
       setState(() {
+        _tName = (chosen['name'] ?? _tName).toString();
+        if (_tName.isNotEmpty) _tNameCtrl.text = _tName;
         _tMedium = (chosen['medium'] ?? _tMedium).toString();
         if (subjects.isNotEmpty) {
           _tSubjects
@@ -2167,7 +2175,9 @@ class _TeacherPageState extends State<TeacherPage> {
           _profileSaved = true;
           if (!_tClasses.contains(_selectedClassroom)) {
             _selectedClassroom = classes.first;
-            _roster = rosterFor(_selectedClassroom);
+            _roster = _schoolLoaded
+                ? rosterFor(_selectedClassroom)
+                : <StudentDemo>[];
           }
         }
       });
@@ -2202,6 +2212,7 @@ class _TeacherPageState extends State<TeacherPage> {
       if (!mounted) return;
       setState(() {
         _tName = (m['name'] ?? _tName).toString();
+        if (_tName.isNotEmpty) _tNameCtrl.text = _tName;
         _tMedium = (m['medium'] ?? 'Both').toString();
         _tSubjects
           ..clear()
@@ -2212,7 +2223,7 @@ class _TeacherPageState extends State<TeacherPage> {
         _profileSaved = true;
         if (classes.isNotEmpty) {
           _selectedClassroom = classes.first;
-          _roster = rosterFor(classes.first);
+          _roster = _schoolLoaded ? rosterFor(classes.first) : <StudentDemo>[];
         }
       });
     } catch (_) {
@@ -2223,11 +2234,17 @@ class _TeacherPageState extends State<TeacherPage> {
   void _selectClassroom(String classroom) {
     setState(() {
       _selectedClassroom = classroom;
-      _roster = rosterFor(classroom);
+      _roster = _schoolLoaded ? rosterFor(classroom) : <StudentDemo>[];
     });
   }
 
   Future<void> _saveTeacherProfile() async {
+    final enteredName = _tNameCtrl.text.trim();
+    if (enteredName.isEmpty) {
+      showSnack(context, 'Pehle apna naam likho');
+      return;
+    }
+    _tName = enteredName;
     if (_tClasses.isEmpty) {
       showSnack(context, 'Kam se kam 1 class chuno jise tum padhaoge');
       return;
@@ -2260,7 +2277,9 @@ class _TeacherPageState extends State<TeacherPage> {
       _profileSaved = true;
       if (!_tClasses.contains(_selectedClassroom)) {
         _selectedClassroom = _tClasses.first;
-        _roster = rosterFor(_selectedClassroom);
+        _roster = _schoolLoaded
+            ? rosterFor(_selectedClassroom)
+            : <StudentDemo>[];
       }
     });
     await showSuccessDialog(
@@ -2269,19 +2288,8 @@ class _TeacherPageState extends State<TeacherPage> {
     );
   }
 
-  final List<HomeworkItem> _homework = [
-    HomeworkItem(
-      sub: 'Maths',
-      text: 'Page 42 — Q1 se Q10 tak karo',
-      cls: 'Class 8B',
-    ),
-    HomeworkItem(
-      sub: 'Science',
-      text: 'Chapter 5 padho aur 5 line me summary likho',
-      cls: 'Class 8B',
-    ),
-  ];
-  final List<NoticeItem> _notices = seedNotices();
+  final List<HomeworkItem> _homework = [];
+  final List<NoticeItem> _notices = [];
   String _myAtt = 'Not Marked';
   String _hwSub = 'Maths';
   final _hwText = TextEditingController();
@@ -2293,6 +2301,7 @@ class _TeacherPageState extends State<TeacherPage> {
     _hwText.dispose();
     _nTitle.dispose();
     _nMsg.dispose();
+    _tNameCtrl.dispose();
     super.dispose();
   }
 
@@ -2322,7 +2331,7 @@ class _TeacherPageState extends State<TeacherPage> {
               CircleAvatar(
                 backgroundColor: const Color(0xFF4F46E5),
                 child: Text(
-                  initialsOf(_tName),
+                  _tName.isEmpty ? 'T' : initialsOf(_tName),
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w900,
@@ -2332,13 +2341,9 @@ class _TeacherPageState extends State<TeacherPage> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  _tName,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF17245C),
-                  ),
+                child: TextField(
+                  controller: _tNameCtrl,
+                  decoration: fieldDeco('Apna poora naam likho'),
                 ),
               ),
               if (_profileSaved)
@@ -2438,7 +2443,9 @@ class _TeacherPageState extends State<TeacherPage> {
                   if (_tClasses.isNotEmpty &&
                       !_tClasses.contains(_selectedClassroom)) {
                     _selectedClassroom = _tClasses.first;
-                    _roster = rosterFor(_selectedClassroom);
+                    _roster = _schoolLoaded
+                        ? rosterFor(_selectedClassroom)
+                        : <StudentDemo>[];
                   }
                 }),
               );
@@ -2525,7 +2532,7 @@ class _TeacherPageState extends State<TeacherPage> {
           title: t,
           msg: m,
           lang: 'Hinglish',
-          from: 'Rahul Sharma (Teacher)',
+          from: '${_tName.isEmpty ? 'Teacher' : _tName} (Teacher)',
         ),
       );
       _nTitle.clear();
@@ -2608,12 +2615,12 @@ class _TeacherPageState extends State<TeacherPage> {
                   ),
                   child: Row(
                     children: [
-                      const CircleAvatar(
+                      CircleAvatar(
                         radius: 27,
-                        backgroundColor: Color(0xFFF59E0B),
+                        backgroundColor: const Color(0xFFF59E0B),
                         child: Text(
-                          'RS',
-                          style: TextStyle(
+                          _tName.isEmpty ? 'T' : initialsOf(_tName),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w900,
                             fontSize: 17,
@@ -2621,21 +2628,23 @@ class _TeacherPageState extends State<TeacherPage> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Rahul Sharma',
-                              style: TextStyle(
+                              _tName.isEmpty
+                                  ? 'Apna naam likho (Profile me)'
+                                  : _tName,
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 17,
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
                             Text(
-                              'Maths • Class 8B',
-                              style: TextStyle(
+                              '${_tSubjects.join(', ')} • $_tMedium Medium',
+                              style: const TextStyle(
                                 color: Colors.white70,
                                 fontSize: 13,
                               ),
@@ -2743,6 +2752,25 @@ class _TeacherPageState extends State<TeacherPage> {
                         _selectClassroom,
                       ),
                       const SizedBox(height: 10),
+                      if (_roster.isEmpty)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBEB),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                          ),
+                          child: const Text(
+                            'Abhi is class me koi student nahi dikh raha.\nPehle Principal app se School Registration karo, fir yahan classes ke student dikhenge.',
+                            style: TextStyle(
+                              color: Color(0xFF92400E),
+                              fontSize: 13.5,
+                              height: 1.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                       ..._roster.asMap().entries.map((e) {
                         final s = e.value;
                         return Container(
@@ -2802,7 +2830,7 @@ class _TeacherPageState extends State<TeacherPage> {
                           style: FilledButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 15),
                           ),
-                          onPressed: _submitClass,
+                          onPressed: _roster.isEmpty ? null : _submitClass,
                           child: const Text(
                             'Attendance Submit Karo',
                             style: TextStyle(
@@ -2887,6 +2915,15 @@ class _TeacherPageState extends State<TeacherPage> {
                         ),
                       ),
                       const SizedBox(height: 14),
+                      if (_homework.isEmpty)
+                        const Text(
+                          'Abhi koi homework nahi bheja hai. Upar se pehla homework bhejo.',
+                          style: TextStyle(
+                            color: Color(0xFF64748B),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ..._homework.map(
                         (h) => Container(
                           margin: const EdgeInsets.only(bottom: 8),
@@ -2971,6 +3008,15 @@ class _TeacherPageState extends State<TeacherPage> {
                         ),
                       ),
                       const SizedBox(height: 14),
+                      if (_notices.isEmpty)
+                        const Text(
+                          'Abhi koi notice nahi hai.',
+                          style: TextStyle(
+                            color: Color(0xFF64748B),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ..._notices.map(noticeTile),
                     ],
                   ),
@@ -3001,30 +3047,22 @@ class StudentPage extends StatefulWidget {
 
 class _StudentPageState extends State<StudentPage> {
   final StudentDemo _student = seedStudents().first;
-  final List<HomeworkItem> _homework = [
-    HomeworkItem(
-      sub: 'Maths',
-      text: 'Page 42 — Q1 se Q10 tak karo',
-      cls: 'Class 8B',
-    ),
-    HomeworkItem(
-      sub: 'Science',
-      text: 'Chapter 5 padho aur 5 line me summary likho',
-      cls: 'Class 8B',
-    ),
-  ];
-  final List<NoticeItem> _notices = seedNotices();
+  final List<HomeworkItem> _homework = [];
+  final List<NoticeItem> _notices = [];
+  String _studentName = '';
+  final _studentNameCtrl = TextEditingController();
+  int? _remoteAttPct;
   final List<ChatMsg> _chat = [
     ChatMsg(
       false,
-      'Namaste Aarav! Mai tumhara AI Study Teacher hu. Padhai ka koi bhi sawal pucho — Maths, Science, English, sab chalega.',
+      'Namaste! Mai tumhara AI Study Teacher hu. Padhai ka koi bhi sawal pucho — Maths, Science, English, sab chalega.',
     ),
   ];
   // ---- Meri Class / Section / Medium ----
   String _myClass = '8';
   String _mySection = 'B';
   String _myMedium = 'Hindi';
-  String _todayStatus = 'Present';
+  String _todayStatus = '—';
   String _liveSchoolName = 'Smart School';
   List<String> _classOpts = const ['6', '7', '8', '9', '10'];
   List<String> _sectionOpts = const ['A', 'B'];
@@ -3091,7 +3129,7 @@ class _StudentPageState extends State<StudentPage> {
     }
     final att = await ssFetch('ss_attendance', {
       'select': '*',
-      'student_name': 'eq.Aarav Patel',
+      'student_name': 'eq.$_studentName',
       'order': 'created_at.desc',
       'limit': '1',
     });
@@ -3099,6 +3137,18 @@ class _StudentPageState extends State<StudentPage> {
       setState(
         () => _todayStatus = (att.first['status'] ?? _todayStatus).toString(),
       );
+    }
+    if (_studentName.isNotEmpty) {
+      final stu = await ssFetch('ss_students', {
+        'select': '*',
+        'name': 'eq.$_studentName',
+        'order': 'created_at.desc',
+        'limit': '1',
+      });
+      if (stu.isNotEmpty && mounted) {
+        final v = stu.first['att_pct'];
+        if (v is int) setState(() => _remoteAttPct = v);
+      }
     }
   }
 
@@ -3113,6 +3163,8 @@ class _StudentPageState extends State<StudentPage> {
         _myClass = (m['cls'] ?? '8').toString();
         _mySection = (m['section'] ?? 'B').toString();
         _myMedium = (m['medium'] ?? 'Hindi').toString();
+        _studentName = (m['name'] ?? '').toString();
+        if (_studentName.isNotEmpty) _studentNameCtrl.text = _studentName;
       });
     } catch (_) {}
   }
@@ -3121,7 +3173,12 @@ class _StudentPageState extends State<StudentPage> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
       'student_class_v2',
-      jsonEncode({'cls': _myClass, 'section': _mySection, 'medium': _myMedium}),
+      jsonEncode({
+        'cls': _myClass,
+        'section': _mySection,
+        'medium': _myMedium,
+        'name': _studentName,
+      }),
     );
   }
 
@@ -3134,6 +3191,7 @@ class _StudentPageState extends State<StudentPage> {
   void dispose() {
     _chatCtrl.dispose();
     _chatScroll.dispose();
+    _studentNameCtrl.dispose();
     super.dispose();
   }
 
@@ -3240,11 +3298,65 @@ class _StudentPageState extends State<StudentPage> {
               FadeSlide(
                 delayMs: 60,
                 child: sectionCard(
-                  title: 'Meri Class chuno',
-                  sub: 'Apni class, section aur medium chuno — Digital ID card usi ka banega.',
+                  title: 'Meri Details',
+                  sub: 'Apna naam, class, section aur medium chuno — Digital ID card usi ka banega.',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      const Text(
+                        'Mera Naam',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF17245C),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _studentNameCtrl,
+                        decoration: fieldDeco('Apna poora naam likho'),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF16A34A),
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                          ),
+                          onPressed: () {
+                            final n = _studentNameCtrl.text.trim();
+                            if (n.isEmpty) {
+                              showSnack(context, 'Pehle apna naam likho');
+                              return;
+                            }
+                            setState(() => _studentName = n);
+                            _saveStudentClass();
+                            unawaited(
+                              ssInsert('ss_students', {
+                                'name': n,
+                                'classroom': _myClassroom,
+                                'roll': 4,
+                                'fees_paid': false,
+                                'att_pct': 100,
+                              }),
+                            );
+                            _loadLiveStudentData();
+                            showSnack(
+                              context,
+                              'Naam save ho gaya! ID card usi ka banega.',
+                            );
+                          },
+                          child: const Text(
+                            'Naam Save Karo',
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
                       Row(
                         children: [
                           Expanded(
@@ -3375,7 +3487,9 @@ class _StudentPageState extends State<StudentPage> {
                             ),
                             alignment: Alignment.center,
                             child: Text(
-                              initialsOf(s.name),
+                              _studentName.isEmpty
+                                  ? '?'
+                                  : initialsOf(_studentName),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 22,
@@ -3389,7 +3503,9 @@ class _StudentPageState extends State<StudentPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  s.name,
+                                  _studentName.isEmpty
+                                      ? 'Apna Naam Likho'
+                                      : _studentName,
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 20,
@@ -3450,7 +3566,7 @@ class _StudentPageState extends State<StudentPage> {
                   child: Row(
                     children: [
                       TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: s.attPct / 100),
+                        tween: Tween(begin: 0, end: (_remoteAttPct ?? 0) / 100),
                         duration: const Duration(milliseconds: 1100),
                         curve: Curves.easeOut,
                         builder: (c, v, _) => SizedBox(
@@ -3466,7 +3582,7 @@ class _StudentPageState extends State<StudentPage> {
                                 backgroundColor: const Color(0xFFF1F5F9),
                               ),
                               Text(
-                                '${s.attPct}%',
+                                '${_remoteAttPct ?? 0}%',
                                 style: const TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w900,
@@ -3489,7 +3605,9 @@ class _StudentPageState extends State<StudentPage> {
                                 fontWeight: FontWeight.w900,
                                 color: _todayStatus == 'Present'
                                     ? const Color(0xFF16A34A)
-                                    : const Color(0xFFDC2626),
+                                    : _todayStatus == 'Absent'
+                                    ? const Color(0xFFDC2626)
+                                    : const Color(0xFF64748B),
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -3514,76 +3632,91 @@ class _StudentPageState extends State<StudentPage> {
                   title: 'Homework',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: _homework
-                        .map(
-                          (h) => Container(
-                            margin: const EdgeInsets.only(bottom: 9),
-                            padding: const EdgeInsets.all(13),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: const Color(0xFFE2E8F0),
+                    children: [
+                      if (_homework.isEmpty)
+                        const Text(
+                          'Abhi koi homework nahi hai. Teacher bhejege to yahan dikhega.',
+                          style: TextStyle(
+                            color: Color(0xFF64748B),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ..._homework
+                          .map(
+                            (h) => Container(
+                              margin: const EdgeInsets.only(bottom: 9),
+                              padding: const EdgeInsets.all(13),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: const Color(0xFFE2E8F0),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 9,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFEEF2FF),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          h.sub,
+                                          style: const TextStyle(
+                                            color: Color(0xFF4F46E5),
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 9,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF0FDF4),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          h.cls,
+                                          style: const TextStyle(
+                                            color: Color(0xFF166534),
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    h.text,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14.5,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 9,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFEEF2FF),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        h.sub,
-                                        style: const TextStyle(
-                                          color: Color(0xFF4F46E5),
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 9,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFF0FDF4),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        h.cls,
-                                        style: const TextStyle(
-                                          color: Color(0xFF166534),
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  h.text,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 14.5,
-                                    height: 1.4,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                        .toList(),
+                          )
+                          .toList(),
+                    ],
                   ),
                 ),
               ),
@@ -3591,7 +3724,21 @@ class _StudentPageState extends State<StudentPage> {
                 delayMs: 260,
                 child: sectionCard(
                   title: 'School Notices',
-                  child: Column(children: _notices.map(noticeTile).toList()),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_notices.isEmpty)
+                        const Text(
+                          'Abhi koi notice nahi hai. School bhejege to yahan dikhega.',
+                          style: TextStyle(
+                            color: Color(0xFF64748B),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ..._notices.map(noticeTile),
+                    ],
+                  ),
                 ),
               ),
               FadeSlide(
